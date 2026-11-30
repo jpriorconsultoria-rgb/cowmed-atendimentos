@@ -221,6 +221,25 @@
   .filter-select:focus { border-color:var(--accent); }
   .filter-select option { background:var(--surface2); }
 
+  /* ══ FILTRO DE DATA (aba Registros) ══ */
+  .date-filter {
+    display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+    background:var(--surface2); border:1px solid var(--border);
+    border-radius:var(--radius); padding:4px 8px; transition:border-color .15s;
+  }
+  .date-filter.ativo { border-color:var(--accent); }
+  .df-grupo { display:flex; align-items:center; gap:6px; }
+  .date-filter .filter-select { padding:6px 8px; border-radius:8px; }
+  .date-filter-icon { font-size:14px; line-height:1; }
+  .date-field { display:flex; align-items:center; gap:5px; color:var(--text2); font-size:12px; font-weight:600; }
+  .date-field input[type="date"] {
+    background:var(--bg); border:1px solid var(--border); border-radius:8px;
+    padding:6px 8px; color:var(--text); font-family:'Inter',sans-serif; font-size:13px;
+    outline:none; color-scheme:dark; min-width:128px; cursor:pointer;
+  }
+  .date-field input[type="date"]:focus { border-color:var(--accent); }
+  .btn-mini { padding:6px 10px; font-size:12px; }
+
   /* ══ TABLE ══ */
   .table-wrap {
     background: var(--surface);
@@ -467,6 +486,15 @@
     .kpi-value { font-size:26px; }
   }
 
+  /* ══ CABEÇALHO EM TELAS MÉDIAS: com a aba Editor o botão "Sair" saía da tela (≈1366px) ══ */
+  @media (max-width:1400px) {
+    header { padding:0 20px; }
+    .logo-divider, .logo-module { display:none; }
+  }
+  @media (max-width:1280px) {
+    .header-stats { display:none; }
+  }
+
   /* ══ TABLET (768-1024px) ══ */
   @media (max-width:1024px) {
     .header-stats { display:none; }
@@ -523,6 +551,12 @@
     .toolbar .btn { padding:7px 12px; font-size:12px; }
     .search-box { max-width:100%; flex:1; min-width:120px; }
     .filter-select { font-size:12px; padding:7px 8px; }
+    .date-filter { flex:1 1 100%; gap:8px; }
+    .df-tipo, .df-datas, .df-atalhos { flex:1 1 100%; }
+    .df-tipo .filter-select { flex:1; }
+    .date-field { flex:1; }
+    .date-field input[type="date"] { flex:1; min-width:0; }
+    .df-atalhos .btn { flex:1; justify-content:center; padding:7px 6px; }
 
     /* Tabela mobile - scroll horizontal suave */
     .table-wrap { border-radius:8px; }
@@ -667,11 +701,30 @@
         <option>Gessé</option>
         <option>João</option>
       </select>
+      <div class="date-filter" id="dateFilter">
+        <div class="df-grupo df-tipo">
+          <span class="date-filter-icon" title="Filtrar por data">📅</span>
+          <select class="filter-select" id="filterDataTipo" onchange="aoMudarFiltroData('tipo')" title="Qual data filtrar" aria-label="Qual data filtrar">
+            <option value="abertura">Abertura</option>
+            <option value="conclusao">Conclusão</option>
+          </select>
+        </div>
+        <div class="df-grupo df-datas">
+          <label class="date-field"><span>De</span><input type="date" id="filterDataDe" onchange="aoMudarFiltroData('de')"></label>
+          <label class="date-field"><span>Até</span><input type="date" id="filterDataAte" onchange="aoMudarFiltroData('ate')"></label>
+        </div>
+        <div class="df-grupo df-atalhos">
+          <button type="button" class="btn btn-secondary btn-mini" onclick="aplicarPeriodoRapido('hoje')">Hoje</button>
+          <button type="button" class="btn btn-secondary btn-mini" onclick="aplicarPeriodoRapido('7dias')">7 dias</button>
+          <button type="button" class="btn btn-secondary btn-mini" onclick="aplicarPeriodoRapido('mes')">Este mês</button>
+          <button type="button" class="btn btn-secondary btn-mini" id="filterDataLimpar" style="display:none" onclick="limparFiltroData()">✕ Limpar</button>
+        </div>
+      </div>
     </div>
 
     <div class="table-wrap">
       <div class="table-scroll">
-        
+
         <div id="tableLoading" style="display:none;text-align:center;padding:20px;color:var(--text2);font-size:13px;">⏳ Carregando...</div>
         <table>
           <thead>
@@ -1293,8 +1346,11 @@ document.getElementById('loginPass')?.addEventListener('keydown', e => {
 // ══════════════════════════════════════════
 // CARREGAR DADOS DO SUPABASE
 // ══════════════════════════════════════════
-async function loadRecords() {
-  showTableLoading(true);
+// opts.manterPosicao = true → recarrega "em silêncio" (sem o aviso "Carregando...") e deixa a lista
+// exatamente onde o usuário estava (usado depois de atualizar ou excluir uma O.S.)
+async function loadRecords(opts) {
+  const manter = !!(opts && opts.manterPosicao);
+  if (!manter) showTableLoading(true);
   // Buscar todos os registros paginando (Supabase limita 1000 por vez)
   let allData = [];
   let from = 0;
@@ -1342,7 +1398,7 @@ async function loadRecords() {
     obs:         r.obs         || '',
   }));
   showTableLoading(false);
-  renderTable();
+  renderTable({ manterPosicao: manter });
   updateStats();
 }
 
@@ -1357,6 +1413,7 @@ function showTableLoading(on) {
 // ══════════════════════════════════════════
 async function saveRecord() {
   if (currentRole === 'visualizador') { notify('Sem permissão para editar.', 'error'); return; }
+  const eraEdicao = !!editingId;   // editar mantém a posição da lista; O.S. nova vai para o fim
   const atendente = document.getElementById('fAtendente').value.trim();
   const fazenda   = document.getElementById('fFazenda').value.trim();
   const status    = document.getElementById('fStatus').value;
@@ -1393,7 +1450,7 @@ async function saveRecord() {
 
   btn.disabled=false; btn.textContent='Salvar O.S.';
   closeModal();
-  await loadRecords();
+  await loadRecords({ manterPosicao: eraEdicao });
   if (activeTab === 'indicadores') renderDashboard();
 }
 
@@ -1403,7 +1460,7 @@ async function deleteRecord(id) {
   const { error } = await sb.from('atendimentos').delete().eq('os', id);
   if (error) { notify('Erro ao excluir: ' + error.message, 'error'); return; }
   notify('O.S. excluída.', 'success');
-  await loadRecords();
+  await loadRecords({ manterPosicao: true });
 }
 
 
@@ -1420,6 +1477,7 @@ let activeTab = 'registros';
 // ══════════════════════════════════════════
 function switchTab(tab, btn) {
   if (tab === 'editor' && !isJoao()) return;
+  if (activeTab === 'registros') salvarPosRegistros();   // lembra onde a lista estava
   activeTab = tab;
   document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
@@ -1428,6 +1486,7 @@ function switchTab(tab, btn) {
   if (tab === 'indicadores') renderDashboard();
   if (tab === 'estoque') { loadEstoque(); }
   if (tab === 'editor') renderEditor();
+  if (tab === 'registros') restaurarPosRegistros();       // volta para onde a lista estava
   if (tab === 'historico') {
     document.getElementById('fazendaResult').style.display = 'none';
     document.getElementById('fazendaEmpty').style.display = 'block';
@@ -1439,15 +1498,21 @@ function switchTab(tab, btn) {
 // ══════════════════════════════════════════
 // TABLE
 // ══════════════════════════════════════════
-function renderTable() {
+// opts.manterPosicao = true → não mexe na rolagem (usado depois de atualizar/excluir uma O.S.).
+// Sem opts, a lista vai para o fim (atendimentos mais recentes), como sempre foi.
+function renderTable(opts) {
+  const manter = !!(opts && opts.manterPosicao === true);
+  if (manter) salvarPosRegistros();   // guarda a posição ANTES de redesenhar a lista
   const search = document.getElementById('search').value.toLowerCase();
   const fs = document.getElementById('filterStatus').value;
   const fa = document.getElementById('filterAtendente').value;
+  const per = periodoFiltro();
 
   let filtered = records.filter(r => {
     const ms = !search || [r.fazenda,r.atendente,r.diagnostico,r.obs,String(r.os),r.id]
       .some(v => v && String(v).toLowerCase().includes(search));
-    return ms && (!fs || r.status===fs) && (!fa || r.atendente===fa);
+    return ms && (!fs || r.status===fs) && (!fa || r.atendente===fa)
+      && (!per.ativo || dentroDoPeriodo(r[per.tipo], per));
   });
   filtered.sort((a,b) => {
     let av = a[sortCol]??'', bv = b[sortCol]??'';
@@ -1455,11 +1520,12 @@ function renderTable() {
     return av<bv?-sortDir:av>bv?sortDir:0;
   });
 
+  const txtPer = per.ativo ? ' · ' + descreverPeriodo(per) : '';
   const tbody = document.getElementById('tableBody');
   tbody.innerHTML = '';
   if (!filtered.length) {
     document.getElementById('emptyState').style.display = 'block';
-    document.getElementById('rowCount').textContent = '0 registros';
+    document.getElementById('rowCount').textContent = '0 registros' + txtPer;
   } else {
     document.getElementById('emptyState').style.display = 'none';
     filtered.forEach(r => {
@@ -1492,14 +1558,20 @@ function renderTable() {
         </td>`;
       tbody.appendChild(tr);
     });
-    document.getElementById('rowCount').textContent = `${filtered.length} registro${filtered.length!==1?'s':''}`;
+    document.getElementById('rowCount').textContent = `${filtered.length} registro${filtered.length!==1?'s':''}${txtPer}`;
   }
   updateStats();
-  // Scroll para o fim (mostrar atendimentos mais recentes)
-  requestAnimationFrame(() => {
-    const scroll = document.querySelector('.table-scroll');
-    if (scroll) scroll.scrollTop = scroll.scrollHeight;
-  });
+
+  // Destaque do filtro de data + botão "Limpar"
+  const dfEl = document.getElementById('dateFilter');
+  if (dfEl) dfEl.classList.toggle('ativo', per.ativo);
+  const dfLimpar = document.getElementById('filterDataLimpar');
+  if (dfLimpar) dfLimpar.style.display = per.ativo ? '' : 'none';
+
+  // Rolagem: por padrão vai para o fim (atendimentos mais recentes). Depois de atualizar/excluir
+  // uma O.S. (manterPosicao) a lista fica exatamente onde estava.
+  if (!manter) posRegistros = null;
+  restaurarPosRegistros();
 }
 
 
@@ -1529,7 +1601,7 @@ function updateStatus(os, newStatus, existingConclusao) {
   }
 
   // Atualizar localmente de imediato (otimistic update)
-  const hoje = new Date().toISOString().split('T')[0];
+  const hoje = hojeISO();
   if (rec) {
     rec.status = newStatus;
     if (newStatus === 'Concluído' && !rec.conclusao) rec.conclusao = hoje;
@@ -1545,7 +1617,7 @@ function updateStatus(os, newStatus, existingConclusao) {
       notify('Erro ao salvar: ' + error.message, 'error');
       // Reverter local em caso de erro
       if (rec) rec.status = existingConclusao ? 'Concluído' : 'Em Trabalho';
-      renderTable();
+      renderTable({ manterPosicao: true });
     } else {
       notify('Status atualizado!', 'success');
     }
@@ -1593,6 +1665,81 @@ function updateStats() {
   document.getElementById('stat-troca').textContent = records.filter(r=>r.troca==='Sim').length + ' Trocas';
 }
 function sortBy(col) { if(sortCol===col)sortDir*=-1; else{sortCol=col;sortDir=1;} renderTable(); }
+
+// ══════════════════════════════════════════
+// POSIÇÃO DA ROLAGEM DA LISTA (aba Registros)
+// ══════════════════════════════════════════
+// null = ainda sem posição guardada → a lista abre no fim (atendimentos mais recentes)
+let posRegistros = null;
+function listaScroll() { return document.querySelector('#tab-registros .table-scroll'); }
+function salvarPosRegistros() {
+  const el = listaScroll();
+  if (el && el.offsetParent !== null) posRegistros = el.scrollTop;   // só vale com a aba visível
+}
+function restaurarPosRegistros() {
+  const aplicar = () => {
+    const el = listaScroll();
+    if (el) el.scrollTop = (posRegistros === null) ? el.scrollHeight : posRegistros;
+  };
+  aplicar();                       // na hora, para a lista não "piscar" na posição errada
+  requestAnimationFrame(aplicar);  // e de novo depois do layout final
+}
+(function () {
+  const el = listaScroll();
+  if (el) el.addEventListener('scroll', salvarPosRegistros, { passive: true });
+})();
+
+// ══════════════════════════════════════════
+// FILTRO DE DATA (aba Registros)
+// ══════════════════════════════════════════
+// AAAA-MM-DD no fuso do usuário (toISOString usa UTC e, depois das 21h no Brasil, já devolve o dia seguinte)
+function isoLocal(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function hojeISO() { return isoLocal(new Date()); }
+
+// Lê o filtro atual. Se De > Até, inverte (para nunca "sumir tudo" por engano).
+function periodoFiltro() {
+  const tipo = document.getElementById('filterDataTipo').value === 'conclusao' ? 'conclusao' : 'abertura';
+  let de  = document.getElementById('filterDataDe').value  || '';
+  let ate = document.getElementById('filterDataAte').value || '';
+  if (de && ate && de > ate) [de, ate] = [ate, de];
+  return { tipo, de, ate, ativo: !!(de || ate) };
+}
+function dentroDoPeriodo(valor, p) {
+  if (!valor) return false;   // O.S. sem essa data (ex.: ainda sem conclusão) fica fora do período
+  return (!p.de || valor >= p.de) && (!p.ate || valor <= p.ate);
+}
+function descreverPeriodo(p) {
+  const nome = p.tipo === 'conclusao' ? 'Conclusão' : 'Abertura';
+  if (p.de && p.ate) return p.de === p.ate ? `${nome} em ${fmtDate(p.de)}` : `${nome} de ${fmtDate(p.de)} a ${fmtDate(p.ate)}`;
+  return p.de ? `${nome} a partir de ${fmtDate(p.de)}` : `${nome} até ${fmtDate(p.ate)}`;
+}
+function aoMudarFiltroData(qual) {
+  const de = document.getElementById('filterDataDe'), ate = document.getElementById('filterDataAte');
+  // Intervalo invertido: o outro campo acompanha o que acabou de ser mexido
+  if (de.value && ate.value && de.value > ate.value) {
+    if (qual === 'ate') de.value = ate.value; else ate.value = de.value;
+  }
+  renderTable();
+}
+function aplicarPeriodoRapido(p) {
+  const hoje = new Date(); hoje.setHours(12, 0, 0, 0);   // meio-dia: evita virada por horário de verão
+  let de = hoje, ate = hoje;
+  if (p === '7dias') { de = new Date(hoje); de.setDate(de.getDate() - 6); }
+  else if (p === 'mes') {
+    de  = new Date(hoje.getFullYear(), hoje.getMonth(), 1, 12);
+    ate = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0, 12);
+  }
+  document.getElementById('filterDataDe').value  = isoLocal(de);
+  document.getElementById('filterDataAte').value = isoLocal(ate);
+  renderTable();
+}
+function limparFiltroData() {
+  document.getElementById('filterDataDe').value  = '';
+  document.getElementById('filterDataAte').value = '';
+  renderTable();
+}
 
 // ══════════════════════════════════════════
 // DASHBOARD
@@ -2113,7 +2260,7 @@ function exportCSV() {
   const csv = [headers,...rows].map(r=>r.join(';')).join('\n');
   const blob = new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href=url; a.download='atendimentos_'+new Date().toISOString().split('T')[0]+'.csv'; a.click();
+  const a = document.createElement('a'); a.href=url; a.download='atendimentos_'+hojeISO()+'.csv'; a.click();
   URL.revokeObjectURL(url); notify('CSV exportado!','success');
 }
 
@@ -2122,7 +2269,7 @@ function autoDataConclusao(status) {
   const campo = document.getElementById('fConclusao');
   if (!campo) return;
   if (status === 'Concluído' && !campo.value) {
-    campo.value = new Date().toISOString().split('T')[0];
+    campo.value = hojeISO();
   }
 }
 
@@ -2205,7 +2352,7 @@ function renderEstoque() {
 function abrirModalEntrada() {
   const isJoao = currentNome==='João'||(currentUser?.email||'').includes('joao.prior');
   if(!isJoao){notify('Apenas o João Prior pode registrar entradas.','error');return;}
-  document.getElementById('eData').value=new Date().toISOString().split('T')[0];
+  document.getElementById('eData').value=hojeISO();
   document.getElementById('eDispositivo').value='';
   document.getElementById('eQtd').value=1;
   document.getElementById('eAtribuido').value='';
@@ -2213,7 +2360,7 @@ function abrirModalEntrada() {
 }
 
 function abrirModalUso() {
-  document.getElementById('uData').value=new Date().toISOString().split('T')[0];
+  document.getElementById('uData').value=hojeISO();
   document.getElementById('uAtendente').value=currentNome||'';
   document.getElementById('uDispositivo').value='';
   document.getElementById('uFazenda').value='';
@@ -2310,7 +2457,7 @@ async function openModal(id=null) {
     document.getElementById('fOS').value = nextOS;
     ['fAtendente','fFazenda','fStatus','fDispositivo','fID','fConclusao','fTroca','fDiagnostico','fObs']
       .forEach(i => document.getElementById(i).value = '');
-    document.getElementById('fAbertura').value = new Date().toISOString().split('T')[0];
+    document.getElementById('fAbertura').value = hojeISO();
   }
 }
 function closeModal() {
@@ -2458,7 +2605,7 @@ function aplicarListas() {
   preencher('filterStatus', 'Todos os status', LISTAS.status);
   preencher('fStatus', 'Selecionar...', LISTAS.status);
   preencher('fDiagnostico', 'Selecionar...', ordenarPT(LISTAS.diagnostico));
-  if (records.length) renderTable();
+  if (records.length) renderTable({ manterPosicao: true });
 }
 
 // opções do select de status em cada linha da tabela (mantém o valor atual mesmo que ele não esteja na lista)
