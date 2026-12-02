@@ -252,7 +252,10 @@
     flex: 1;
     min-height: 0;
   }
-  .table-scroll { overflow-y:auto; overflow-x:hidden; flex:1; min-height:0; }
+  .table-scroll { overflow-y:auto; overflow-x:hidden; flex:1; min-height:0; overflow-anchor:none; }
+  /* Lista virtual: linhas vazias que ocupam o lugar das O.S. que não estão na tela */
+  .vs-esp, .vs-esp td { pointer-events:none; }
+  .vs-esp td { padding:0 !important; border:0 !important; background:transparent !important; width:auto !important; }
   table { width:100%; border-collapse:collapse; font-size:12px; table-layout:fixed; }
   table th, table td { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   /* Column widths for main registros table */
@@ -1496,6 +1499,111 @@ function switchTab(tab, btn) {
 }
 
 // ══════════════════════════════════════════
+// LISTA "VIRTUAL" (aba Registros)
+// ══════════════════════════════════════════
+// A lista tem milhares de O.S., mas só ~20 linhas cabem na tela. Desenhar todas deixava o site lento
+// (≈100 mil elementos na página). Aqui só as linhas que aparecem (mais uma folga) existem no HTML; duas
+// linhas vazias ("espaçadores", uma antes e outra depois) ocupam o lugar das demais. Assim a barra de
+// rolagem, a posição e a ordem continuam exatamente como se todas estivessem desenhadas.
+const VS_EXTRA   = 12;   // linhas de folga desenhadas acima e abaixo da tela
+const VS_MARGEM  = 5;    // quando a tela chega a menos de 5 linhas do limite desenhado, desenha de novo
+const VS_COLUNAS = 11;   // colunas visíveis da tabela (a "Obs." fica escondida)
+let listaFiltrada = [];  // as O.S. que passam nos filtros, já ordenadas — é isto que a lista mostra
+let alturaLinha = 44;    // altura de uma linha em px (estimativa; é medida de verdade no navegador)
+let alturaMedida = false;
+let janelaIni = -1, janelaFim = -1;   // linhas [ini, fim) desenhadas agora (-1 = precisa desenhar)
+
+function linhaHTML(r) {
+  return `<tr data-os="${r.os}">`
+    + `<td><span class="os-num">#${String(r.os).padStart(3,'0')}</span></td>`
+    + `<td>${r.atendente||'—'}</td>`
+    + `<td>${r.fazenda||'—'}</td>`
+    + `<td><select onchange="updateStatus(${r.os}, this.value, '${r.conclusao}')" style="background:transparent;border:none;cursor:pointer;font-family:'Inter',sans-serif;font-size:12px;font-weight:600;border-radius:20px;padding:3px 8px;outline:none;color:${statusColor(r.status)};background:${statusBg(r.status)};">${statusOptionsHTML(r.status)}</select></td>`
+    + `<td>${r.dispositivo||'—'}</td>`
+    + `<td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text2)">${r.id||'—'}</td>`
+    + `<td>${fmtDate(r.abertura)}</td>`
+    + `<td>${fmtDate(r.conclusao)}</td>`
+    + `<td class="${r.troca==='Sim'?'troca-sim':'troca-nao'}">${r.troca||'—'}</td>`
+    + `<td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${r.diagnostico||''}${r.obs?' · '+r.obs:''}">${r.diagnostico||'—'}</td>`
+    + `<td style="display:none"></td>`
+    + `<td class="actions-cell"><button class="btn btn-secondary" style="padding:5px 10px;font-size:12px" onclick="openModal(${r.os})">✏ Editar</button> <button class="btn btn-danger" onclick="deleteRecord(${r.os})">✕</button></td>`
+    + `</tr>`;
+}
+function espacadorHTML(px) {
+  return `<tr class="vs-esp" aria-hidden="true"><td colspan="${VS_COLUNAS}" style="height:${px}px"></td></tr>`;
+}
+
+// Altura real de uma linha: média das linhas desenhadas agora (0 se não der para medir).
+// Ignora a primeira e a última (as bordas coladas nos espaçadores medem um pouquinho diferente).
+function medirAlturaLinha() {
+  const linhas = document.querySelectorAll('#tableBody tr[data-os]');
+  if (!linhas.length) return 0;
+  const folga = linhas.length >= 6 ? 1 : 0;
+  const k = linhas.length - 2 * folga;
+  const a = linhas[folga].getBoundingClientRect(), b = linhas[linhas.length - 1 - folga].getBoundingClientRect();
+  const h = (b.bottom - a.top) / k;
+  return (h > 10 && h < 400) ? h : 0;
+}
+
+// Desenha as linhas que aparecem na tela (+ folga). Só mexe no HTML quando a tela chega perto do limite
+// do que já está desenhado — ou quando forcar = true.
+// alvo: posição (px) para a qual a rolagem vai logo em seguida; 'fim' = final da lista; vazio = onde está agora.
+function desenharJanela(forcar, alvo) {
+  const el = listaScroll(), tbody = document.getElementById('tableBody');
+  const n = listaFiltrada.length;
+  if (!el || !tbody || !n) return;
+  if (el.offsetParent === null) { janelaIni = janelaFim = -1; return; }   // aba escondida: desenha quando ela voltar
+
+  const tabela = tbody.parentElement;
+  const thH = tabela.tHead ? tabela.tHead.getBoundingClientRect().height : 0;
+  // onde as linhas começam, medido dentro do conteúdo rolável (considera o aviso "Carregando..." e o cabeçalho)
+  const base = tabela.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop + thH;
+  const y = (typeof alvo === 'number') ? alvo : el.scrollTop;
+  const ch = el.clientHeight;
+  let primeira, ultima;
+  if (alvo === 'fim') {
+    ultima = n; primeira = Math.max(0, n - (Math.ceil((ch - thH) / alturaLinha) + 1));
+  } else {
+    primeira = Math.max(0, Math.min(n - 1, Math.floor((y + thH - base) / alturaLinha)));
+    ultima = Math.max(primeira + 1, Math.min(n, Math.ceil((y + ch - base) / alturaLinha)));
+  }
+  if (!forcar && janelaIni >= 0
+      && janelaIni <= Math.max(0, primeira - VS_MARGEM)
+      && janelaFim >= Math.min(n, ultima + VS_MARGEM)) return;   // o que está desenhado ainda cobre a tela
+
+  const ini = Math.max(0, primeira - VS_EXTRA), fim = Math.min(n, ultima + VS_EXTRA);
+  let html = ini > 0 ? espacadorHTML(ini * alturaLinha) : '';
+  for (let i = ini; i < fim; i++) html += linhaHTML(listaFiltrada[i]);
+  if (fim < n) html += espacadorHTML((n - fim) * alturaLinha);
+  tbody.innerHTML = html;
+  janelaIni = ini; janelaFim = fim;
+
+  if (!alturaMedida) {            // primeira vez: confere a altura real da linha neste navegador/tela
+    alturaMedida = true;          // (uma tentativa só, para não entrar em laço)
+    const h = medirAlturaLinha();
+    if (h && Math.abs(h - alturaLinha) > 0.02) { alturaLinha = h; desenharJanela(true, alvo); }
+  }
+}
+
+// A altura da linha pode mudar (tela estreita/celular, zoom, fonte que acabou de carregar): mede de novo
+// e mantém na tela a mesma O.S. que estava no topo.
+function recalibrarLista() {
+  const el = listaScroll();
+  if (!el || el.offsetParent === null || !listaFiltrada.length) return;
+  if (janelaIni < 0) { restaurarPosRegistros(); return; }   // a lista mudou enquanto a aba estava escondida: desenha agora
+  const h = medirAlturaLinha();
+  if (!h || Math.abs(h - alturaLinha) < 0.02) { desenharJanela(false); return; }
+  const tabela = el.querySelector('table'), thH = tabela.tHead ? tabela.tHead.getBoundingClientRect().height : 0;
+  const base = tabela.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop + thH;
+  const noFim = el.scrollTop >= el.scrollHeight - el.clientHeight - 2;
+  const topoLinhas = (el.scrollTop + thH - base) / alturaLinha;   // linha (fracionária) que está no topo
+  alturaLinha = h; alturaMedida = true;
+  desenharJanela(true, noFim ? 'fim' : Math.max(0, topoLinhas * h + base - thH));
+  el.scrollTop = noFim ? el.scrollHeight : Math.max(0, topoLinhas * h + base - thH);
+  desenharJanela(false);
+}
+
+// ══════════════════════════════════════════
 // TABLE
 // ══════════════════════════════════════════
 // opts.manterPosicao = true → não mexe na rolagem (usado depois de atualizar/excluir uma O.S.).
@@ -1521,43 +1629,16 @@ function renderTable(opts) {
   });
 
   const txtPer = per.ativo ? ' · ' + descreverPeriodo(per) : '';
-  const tbody = document.getElementById('tableBody');
-  tbody.innerHTML = '';
+  listaFiltrada = filtered;
+  janelaIni = janelaFim = -1;   // a lista mudou: as linhas desenhadas (se houver) não valem mais
   if (!filtered.length) {
+    document.getElementById('tableBody').innerHTML = '';
     document.getElementById('emptyState').style.display = 'block';
     document.getElementById('rowCount').textContent = '0 registros' + txtPer;
   } else {
+    // As linhas em si são desenhadas por restaurarPosRegistros() → desenharJanela() (no fim desta função),
+    // porque só as que aparecem na tela precisam existir.
     document.getElementById('emptyState').style.display = 'none';
-    filtered.forEach(r => {
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td><span class="os-num">#${String(r.os).padStart(3,'0')}</span></td>
-        <td>${r.atendente||'—'}</td>
-        <td>${r.fazenda||'—'}</td>
-        <td>
-          <select onchange="updateStatus(${r.os}, this.value, '${r.conclusao}')" style="
-            background:transparent;border:none;cursor:pointer;
-            font-family:'Inter',sans-serif;font-size:12px;font-weight:600;
-            border-radius:20px;padding:3px 8px;outline:none;
-            color:${statusColor(r.status)};
-            background:${statusBg(r.status)};
-          ">
-            ${statusOptionsHTML(r.status)}
-          </select>
-        </td>
-        <td>${r.dispositivo||'—'}</td>
-        <td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text2)">${r.id||'—'}</td>
-        <td>${fmtDate(r.abertura)}</td>
-        <td>${fmtDate(r.conclusao)}</td>
-        <td class="${r.troca==='Sim'?'troca-sim':'troca-nao'}">${r.troca||'—'}</td>
-        <td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${r.diagnostico||''}${r.obs?' · '+r.obs:''}">${r.diagnostico||'—'}</td>
-        <td style="display:none"></td>
-        <td class="actions-cell">
-          <button class="btn btn-secondary" style="padding:5px 10px;font-size:12px" onclick="openModal(${r.os})">✏ Editar</button>
-          <button class="btn btn-danger" onclick="deleteRecord(${r.os})">✕</button>
-        </td>`;
-      tbody.appendChild(tr);
-    });
     document.getElementById('rowCount').textContent = `${filtered.length} registro${filtered.length!==1?'s':''}${txtPer}`;
   }
   updateStats();
@@ -1679,14 +1760,21 @@ function salvarPosRegistros() {
 function restaurarPosRegistros() {
   const aplicar = () => {
     const el = listaScroll();
-    if (el) el.scrollTop = (posRegistros === null) ? el.scrollHeight : posRegistros;
+    if (!el) return;
+    desenharJanela(false, posRegistros === null ? 'fim' : posRegistros);   // desenha as linhas dessa posição ANTES de rolar até lá
+    el.scrollTop = (posRegistros === null) ? el.scrollHeight : posRegistros;
+    desenharJanela(false);                                                  // confere (o navegador pode ter ajustado a posição)
   };
   aplicar();                       // na hora, para a lista não "piscar" na posição errada
   requestAnimationFrame(aplicar);  // e de novo depois do layout final
 }
 (function () {
   const el = listaScroll();
-  if (el) el.addEventListener('scroll', salvarPosRegistros, { passive: true });
+  if (!el) return;
+  el.addEventListener('scroll', salvarPosRegistros, { passive: true });
+  el.addEventListener('scroll', () => desenharJanela(false), { passive: true });   // rolou: desenha as linhas que entraram na tela
+  if (window.ResizeObserver) new ResizeObserver(() => recalibrarLista()).observe(el);   // tela mudou de tamanho / aba voltou a aparecer
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => recalibrarLista());   // fonte terminou de carregar: a altura da linha pode mudar um pouco
 })();
 
 // ══════════════════════════════════════════
