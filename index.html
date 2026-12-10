@@ -329,18 +329,17 @@
   .preos-sync.atraso b, .preos-sync.parada b { color:var(--warning); }
   #tab-preos th { cursor:default; }
   #tab-preos th:hover { color:var(--text2); }
-  #tab-preos table th:nth-child(2), #tab-preos table td:nth-child(2) { width:160px; }  /* Local */
-  #tab-preos table th:nth-child(3), #tab-preos table td:nth-child(3) { width:68px; }   /* Estado */
-  #tab-preos table th:nth-child(4), #tab-preos table td:nth-child(4) { width:92px; }   /* Contrato */
-  #tab-preos table th:nth-child(5), #tab-preos table td:nth-child(5) { width:62px; }   /* ID */
-  #tab-preos table th:nth-child(6), #tab-preos table td:nth-child(6) { width:92px; }   /* Topologia */
-  #tab-preos table th:nth-child(7), #tab-preos table td:nth-child(7) { width:130px; }  /* Última conexão */
-  #tab-preos table th:nth-child(8), #tab-preos table td:nth-child(8) { width:124px; }  /* Sem conectar */
-  #tab-preos table th:nth-child(9), #tab-preos table td:nth-child(9) { width:160px; }  /* O.S. */
-  #tab-preos table th:nth-child(10), #tab-preos table td:nth-child(10) { width:142px; } /* Ações */
+  #tab-preos table th:nth-child(2), #tab-preos table td:nth-child(2) { width:200px; }  /* Local (único lugar com a UF) */
+  #tab-preos table th:nth-child(3), #tab-preos table td:nth-child(3) { width:92px; }   /* Contrato */
+  #tab-preos table th:nth-child(4), #tab-preos table td:nth-child(4) { width:62px; }   /* ID */
+  #tab-preos table th:nth-child(5), #tab-preos table td:nth-child(5) { width:92px; }   /* Topologia */
+  #tab-preos table th:nth-child(6), #tab-preos table td:nth-child(6) { width:130px; }  /* Última conexão */
+  #tab-preos table th:nth-child(7), #tab-preos table td:nth-child(7) { width:124px; }  /* Sem conectar */
+  #tab-preos table th:nth-child(8), #tab-preos table td:nth-child(8) { width:160px; }  /* O.S. */
+  #tab-preos table th:nth-child(9), #tab-preos table td:nth-child(9) { width:142px; }  /* Ações */
   #tab-preos .preos-apagada td:not(.actions-cell) { opacity:.62; }
   @media (max-width:1100px) {
-    #tab-preos table { min-width:1290px; }
+    #tab-preos table { min-width:1262px; }
     #tab-preos .table-scroll { overflow-x:auto; }
     .preos-sync { margin-left:0; }
   }
@@ -822,7 +821,6 @@
             <tr>
               <th>Fazenda</th>
               <th>Local</th>
-              <th>Estado</th>
               <th>Contrato</th>
               <th>ID</th>
               <th>Topologia</th>
@@ -2954,7 +2952,7 @@ function preosHa(iso) {
 function preosUF(p) { return ((p.localidade || '').split('/')[1] || '').trim(); }
 function preosPais(p) { return ((p.localidade || '').split('/')[2] || '').trim(); }
 const PREOS_UF_NOME = { AC:'Acre', AL:'Alagoas', AP:'Amapá', AM:'Amazonas', BA:'Bahia', CE:'Ceará', DF:'Distrito Federal', ES:'Espírito Santo', GO:'Goiás', MA:'Maranhão', MT:'Mato Grosso', MS:'Mato Grosso do Sul', MG:'Minas Gerais', PA:'Pará', PB:'Paraíba', PR:'Paraná', PE:'Pernambuco', PI:'Piauí', RJ:'Rio de Janeiro', RN:'Rio Grande do Norte', RS:'Rio Grande do Sul', RO:'Rondônia', RR:'Roraima', SC:'Santa Catarina', SP:'São Paulo', SE:'Sergipe', TO:'Tocantins' };
-// nome do estado (dica da coluna e busca): UF do Brasil por extenso; fora do Brasil, "UF · País"
+// nome do estado (usado na busca: "parana" acha as fazendas do PR): UF do Brasil por extenso; fora do Brasil, "UF · País"
 function preosEstadoNome(p) {
   const uf = preosUF(p), pais = preosPais(p);
   if (!uf) return '';
@@ -3091,7 +3089,6 @@ function renderPreOS() {
   corpo.innerHTML = linhas.map(({ p, d }) => `<tr class="${preosAtiva(d) ? '' : 'preos-apagada'}">
       <td title="${escHtml(p.fazenda)}">${escHtml(p.fazenda)}</td>
       <td title="${escHtml(p.localidade || '')}">${escHtml(p.localidade || '—')}</td>
-      <td title="${escHtml(preosEstadoNome(p))}">${escHtml(preosUF(p) || '—')}</td>
       <td>${escHtml(p.status_contratual || '—')}</td>
       <td class="os-num">${escHtml(p.cowmed_id)}</td>
       <td>${escHtml(p.topologia || '—')}</td>
