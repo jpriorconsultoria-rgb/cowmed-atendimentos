@@ -803,7 +803,7 @@
         <input type="text" id="preosBusca" placeholder="Buscar por fazenda, ID, local..." oninput="renderPreOS()">
       </div>
       <select class="filter-select" id="preosFiltroSit" onchange="renderPreOS()" title="Situação da pré-OS">
-        <option value="abrir">A abrir (sem O.S. em trabalho)</option>
+        <option value="ativas">Desconectadas agora</option>
         <option value="atendimento">Com O.S. em trabalho</option>
         <option value="descartada">Descartadas</option>
         <option value="reconectada">Reconectadas (7 dias)</option>
@@ -2968,6 +2968,9 @@ function preosOSEmTrabalho(cowmedId) {
                 .map(r => r.os).sort((a, b) => b - a);
 }
 // situação mostrada na tela: abrir · atendimento (já tem O.S. em trabalho) · descartada · reconectada
+// "ativa" = abrir + atendimento: tudo que a última leitura da Cowmed mostra desconectado e ninguém descartou.
+// Ter O.S. em trabalho não esconde a pré-OS: abrir (ou não) outra O.S. é decisão de quem usa a tela.
+const preosAtiva = d => d.sit === 'abrir' || d.sit === 'atendimento';
 function preosDerivar(p) {
   const osTrab = preosOSEmTrabalho(p.cowmed_id);
   let sit;
@@ -3025,7 +3028,8 @@ function preosAtualizarFiltros() {
   reabastecer(ufSel, 'Todos os estados', ordenar(preos.map(preosUF)));
   const cont = { abrir: 0, atendimento: 0, descartada: 0, reconectada: 0 };
   preos.forEach(p => { cont[preosDerivar(p).sit]++; });
-  const rot = { abrir: 'A abrir (sem O.S. em trabalho)', atendimento: 'Com O.S. em trabalho', descartada: 'Descartadas', reconectada: 'Reconectadas (7 dias)' };
+  cont.ativas = cont.abrir + cont.atendimento;
+  const rot = { ativas: 'Desconectadas agora', atendimento: 'Com O.S. em trabalho', descartada: 'Descartadas', reconectada: 'Reconectadas (7 dias)' };
   document.querySelectorAll('#preosFiltroSit option').forEach(o => {
     o.textContent = o.value ? `${rot[o.value]} · ${cont[o.value]}` : `Todas · ${preos.length}`;
   });
@@ -3034,7 +3038,7 @@ function preosAtualizarFiltros() {
 function preosAtualizarBadge() {
   const b = document.getElementById('preosBadge');
   if (!b) return;
-  const n = preos.filter(p => preosDerivar(p).sit === 'abrir').length;
+  const n = preos.filter(p => preosAtiva(preosDerivar(p))).length;
   b.textContent = n;
   b.style.display = n ? '' : 'none';
 }
@@ -3081,10 +3085,10 @@ function renderPreOS() {
   const fct = document.getElementById('preosFiltroContrato').value;
   const fuf = document.getElementById('preosFiltroUF').value;
   const linhas = preos.map(p => ({ p, d: preosDerivar(p) })).filter(({ p, d }) =>
-    (!fsit || d.sit === fsit) && (!fct || p.status_contratual === fct) && (!fuf || preosUF(p) === fuf) &&
+    (!fsit || d.sit === fsit || (fsit === 'ativas' && preosAtiva(d))) && (!fct || p.status_contratual === fct) && (!fuf || preosUF(p) === fuf) &&
     (!q || [p.fazenda, p.cowmed_id, p.localidade, preosEstadoNome(p), p.topologia].some(v => preosSemAcento(v).includes(q)))
   ).sort((a, b) => new Date(b.p.ultima_conexao) - new Date(a.p.ultima_conexao) || String(a.p.cowmed_id).localeCompare(String(b.p.cowmed_id)));
-  corpo.innerHTML = linhas.map(({ p, d }) => `<tr class="${d.sit === 'abrir' ? '' : 'preos-apagada'}">
+  corpo.innerHTML = linhas.map(({ p, d }) => `<tr class="${preosAtiva(d) ? '' : 'preos-apagada'}">
       <td title="${escHtml(p.fazenda)}">${escHtml(p.fazenda)}</td>
       <td title="${escHtml(p.localidade || '')}">${escHtml(p.localidade || '—')}</td>
       <td title="${escHtml(preosEstadoNome(p))}">${escHtml(preosUF(p) || '—')}</td>
