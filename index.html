@@ -329,14 +329,15 @@
   .preos-sync.atraso b, .preos-sync.parada b { color:var(--warning); }
   #tab-preos th { cursor:default; }
   #tab-preos th:hover { color:var(--text2); }
-  #tab-preos table th:nth-child(2), #tab-preos table td:nth-child(2) { width:200px; }  /* Local */
-  #tab-preos table th:nth-child(3), #tab-preos table td:nth-child(3) { width:94px; }   /* Contrato */
-  #tab-preos table th:nth-child(4), #tab-preos table td:nth-child(4) { width:66px; }   /* ID */
-  #tab-preos table th:nth-child(5), #tab-preos table td:nth-child(5) { width:100px; }  /* Topologia */
-  #tab-preos table th:nth-child(6), #tab-preos table td:nth-child(6) { width:130px; }  /* Última conexão */
-  #tab-preos table th:nth-child(7), #tab-preos table td:nth-child(7) { width:116px; }  /* Sem conectar */
-  #tab-preos table th:nth-child(8), #tab-preos table td:nth-child(8) { width:176px; }  /* O.S. */
-  #tab-preos table th:nth-child(9), #tab-preos table td:nth-child(9) { width:150px; }  /* Ações */
+  #tab-preos table th:nth-child(2), #tab-preos table td:nth-child(2) { width:160px; }  /* Local */
+  #tab-preos table th:nth-child(3), #tab-preos table td:nth-child(3) { width:68px; }   /* Estado */
+  #tab-preos table th:nth-child(4), #tab-preos table td:nth-child(4) { width:92px; }   /* Contrato */
+  #tab-preos table th:nth-child(5), #tab-preos table td:nth-child(5) { width:62px; }   /* ID */
+  #tab-preos table th:nth-child(6), #tab-preos table td:nth-child(6) { width:92px; }   /* Topologia */
+  #tab-preos table th:nth-child(7), #tab-preos table td:nth-child(7) { width:130px; }  /* Última conexão */
+  #tab-preos table th:nth-child(8), #tab-preos table td:nth-child(8) { width:124px; }  /* Sem conectar */
+  #tab-preos table th:nth-child(9), #tab-preos table td:nth-child(9) { width:160px; }  /* O.S. */
+  #tab-preos table th:nth-child(10), #tab-preos table td:nth-child(10) { width:142px; } /* Ações */
   #tab-preos .preos-apagada td:not(.actions-cell) { opacity:.62; }
   @media (max-width:1100px) {
     #tab-preos table { min-width:1290px; }
@@ -821,6 +822,7 @@
             <tr>
               <th>Fazenda</th>
               <th>Local</th>
+              <th>Estado</th>
               <th>Contrato</th>
               <th>ID</th>
               <th>Topologia</th>
@@ -839,7 +841,7 @@
       </div>
       <div class="table-footer">
         <span id="preosCount">0 pré-OS</span>
-        <span style="color:var(--text3);font-size:12px;">Entram os dispositivos com última conexão no dia · ao reconectar, a pré-OS se encerra sozinha</span>
+        <span style="color:var(--text3);font-size:12px;">Novas desconexões entram a cada hora · ao reconectar, a pré-OS se encerra sozinha</span>
       </div>
     </div>
   </div>
@@ -2950,6 +2952,14 @@ function preosHa(iso) {
   return h < 24 ? `há ${h} h` : `há ${Math.floor(h / 24)} d`;
 }
 function preosUF(p) { return ((p.localidade || '').split('/')[1] || '').trim(); }
+function preosPais(p) { return ((p.localidade || '').split('/')[2] || '').trim(); }
+const PREOS_UF_NOME = { AC:'Acre', AL:'Alagoas', AP:'Amapá', AM:'Amazonas', BA:'Bahia', CE:'Ceará', DF:'Distrito Federal', ES:'Espírito Santo', GO:'Goiás', MA:'Maranhão', MT:'Mato Grosso', MS:'Mato Grosso do Sul', MG:'Minas Gerais', PA:'Pará', PB:'Paraíba', PR:'Paraná', PE:'Pernambuco', PI:'Piauí', RJ:'Rio de Janeiro', RN:'Rio Grande do Norte', RS:'Rio Grande do Sul', RO:'Rondônia', RR:'Roraima', SC:'Santa Catarina', SP:'São Paulo', SE:'Sergipe', TO:'Tocantins' };
+// nome do estado (dica da coluna e busca): UF do Brasil por extenso; fora do Brasil, "UF · País"
+function preosEstadoNome(p) {
+  const uf = preosUF(p), pais = preosPais(p);
+  if (!uf) return '';
+  return (!pais || preosSemAcento(pais) === 'brasil') ? (PREOS_UF_NOME[uf] || uf) : `${uf} · ${pais}`;
+}
 function preosNumOS(n) { return '#' + String(n).padStart(3, '0'); }
 
 // O.S. "Em Trabalho" já abertas para o dispositivo (a mais recente primeiro)
@@ -3072,11 +3082,12 @@ function renderPreOS() {
   const fuf = document.getElementById('preosFiltroUF').value;
   const linhas = preos.map(p => ({ p, d: preosDerivar(p) })).filter(({ p, d }) =>
     (!fsit || d.sit === fsit) && (!fct || p.status_contratual === fct) && (!fuf || preosUF(p) === fuf) &&
-    (!q || [p.fazenda, p.cowmed_id, p.localidade, p.topologia].some(v => preosSemAcento(v).includes(q)))
+    (!q || [p.fazenda, p.cowmed_id, p.localidade, preosEstadoNome(p), p.topologia].some(v => preosSemAcento(v).includes(q)))
   ).sort((a, b) => new Date(b.p.ultima_conexao) - new Date(a.p.ultima_conexao) || String(a.p.cowmed_id).localeCompare(String(b.p.cowmed_id)));
   corpo.innerHTML = linhas.map(({ p, d }) => `<tr class="${d.sit === 'abrir' ? '' : 'preos-apagada'}">
       <td title="${escHtml(p.fazenda)}">${escHtml(p.fazenda)}</td>
       <td title="${escHtml(p.localidade || '')}">${escHtml(p.localidade || '—')}</td>
+      <td title="${escHtml(preosEstadoNome(p))}">${escHtml(preosUF(p) || '—')}</td>
       <td>${escHtml(p.status_contratual || '—')}</td>
       <td class="os-num">${escHtml(p.cowmed_id)}</td>
       <td>${escHtml(p.topologia || '—')}</td>
