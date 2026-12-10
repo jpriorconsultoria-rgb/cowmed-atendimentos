@@ -318,6 +318,35 @@
   .empty-state { text-align:center; padding:60px 20px; color:var(--text3); }
   .empty-state .icon { font-size:40px; margin-bottom:12px; }
 
+  /* ══ PRÉ-OS ══ */
+  .tab-badge { display:inline-block; min-width:18px; padding:1px 6px; margin-left:6px; border-radius:10px; background:var(--warning); color:#0b1a12; font-size:11px; font-weight:700; line-height:1.4; text-align:center; }
+  .tab-btn.active .tab-badge { background:#0b1a12; color:var(--accent); }
+  .preos-sync { margin-left:auto; display:inline-flex; align-items:center; gap:7px; font-size:12px; color:var(--text2); white-space:nowrap; }
+  .preos-sync .dot { width:8px; height:8px; border-radius:50%; background:var(--text3); flex-shrink:0; }
+  .preos-sync.ok .dot { background:var(--accent); }
+  .preos-sync.atraso .dot { background:var(--warning); }
+  .preos-sync.parada .dot { background:var(--danger); }
+  .preos-sync.atraso b, .preos-sync.parada b { color:var(--warning); }
+  #tab-preos th { cursor:default; }
+  #tab-preos th:hover { color:var(--text2); }
+  #tab-preos table th:nth-child(2), #tab-preos table td:nth-child(2) { width:200px; }  /* Local */
+  #tab-preos table th:nth-child(3), #tab-preos table td:nth-child(3) { width:94px; }   /* Contrato */
+  #tab-preos table th:nth-child(4), #tab-preos table td:nth-child(4) { width:66px; }   /* ID */
+  #tab-preos table th:nth-child(5), #tab-preos table td:nth-child(5) { width:100px; }  /* Topologia */
+  #tab-preos table th:nth-child(6), #tab-preos table td:nth-child(6) { width:130px; }  /* Última conexão */
+  #tab-preos table th:nth-child(7), #tab-preos table td:nth-child(7) { width:116px; }  /* Sem conectar */
+  #tab-preos table th:nth-child(8), #tab-preos table td:nth-child(8) { width:176px; }  /* O.S. */
+  #tab-preos table th:nth-child(9), #tab-preos table td:nth-child(9) { width:150px; }  /* Ações */
+  #tab-preos .preos-apagada td:not(.actions-cell) { opacity:.62; }
+  @media (max-width:1100px) {
+    #tab-preos table { min-width:1290px; }
+    #tab-preos .table-scroll { overflow-x:auto; }
+    .preos-sync { margin-left:0; }
+  }
+  @media (max-width:768px) {
+    #tab-preos .table-footer span:last-child { display:none; }
+  }
+
   /* ══ DASHBOARD ══ */
   #tab-indicadores { overflow-y:auto; padding-bottom:32px; }
 
@@ -662,6 +691,7 @@
     </div>
     <div class="tab-nav">
       <button class="tab-btn active" onclick="switchTab('registros', this)">📋 Registros</button>
+      <button class="tab-btn"        onclick="switchTab('preos', this)">🔔 Pré-OS<span class="tab-badge" id="preosBadge" style="display:none"></span></button>
       <button class="tab-btn"        onclick="switchTab('indicadores', this)">📊 Indicadores</button>
       <button class="tab-btn"        onclick="switchTab('historico', this)">🏠 Histórico da Fazenda</button>
       <button class="tab-btn"        onclick="switchTab('estoque', this)">📦 Estoque Suporte/PR</button>
@@ -756,6 +786,60 @@
       <div class="table-footer">
         <span id="rowCount">0 registros</span>
         <span style="color:var(--text3);font-size:12px;">☁️ Dados sincronizados com o banco</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ▸ TAB PRÉ-OS -->
+  <div id="tab-preos" class="tab-content" style="flex-direction:column;">
+    <div class="page-title">Pré-OS</div>
+    <div class="page-sub">Dispositivos C-Com desconectados na Cowmed · a lista é lida automaticamente a cada hora e cada dispositivo vira uma pré-OS</div>
+
+    <div class="toolbar">
+      <button class="btn btn-secondary" onclick="carregarPreOS()">↻ Atualizar</button>
+      <div class="search-box">
+        <span style="color:var(--text3);font-size:15px">⌕</span>
+        <input type="text" id="preosBusca" placeholder="Buscar por fazenda, ID, local..." oninput="renderPreOS()">
+      </div>
+      <select class="filter-select" id="preosFiltroSit" onchange="renderPreOS()" title="Situação da pré-OS">
+        <option value="abrir">A abrir (sem O.S. em trabalho)</option>
+        <option value="atendimento">Com O.S. em trabalho</option>
+        <option value="descartada">Descartadas</option>
+        <option value="reconectada">Reconectadas (7 dias)</option>
+        <option value="">Todas</option>
+      </select>
+      <select class="filter-select" id="preosFiltroContrato" onchange="renderPreOS()"><option value="">Todos os contratos</option></select>
+      <select class="filter-select" id="preosFiltroUF" onchange="renderPreOS()"><option value="">Todos os estados</option></select>
+      <span class="preos-sync" id="preosSync"></span>
+    </div>
+
+    <div class="table-wrap">
+      <div class="table-scroll">
+        <div id="preosLoading" style="display:none;text-align:center;padding:20px;color:var(--text2);font-size:13px;">⏳ Carregando...</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Fazenda</th>
+              <th>Local</th>
+              <th>Contrato</th>
+              <th>ID</th>
+              <th>Topologia</th>
+              <th>Última conexão</th>
+              <th>Sem conectar</th>
+              <th>O.S.</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="preosBody"></tbody>
+        </table>
+        <div id="preosVazio" class="empty-state" style="display:none">
+          <div class="icon">🔔</div>
+          <p>Nenhuma pré-OS neste filtro.</p>
+        </div>
+      </div>
+      <div class="table-footer">
+        <span id="preosCount">0 pré-OS</span>
+        <span style="color:var(--text3);font-size:12px;">Entram os dispositivos com última conexão no dia · ao reconectar, a pré-OS se encerra sozinha</span>
       </div>
     </div>
   </div>
@@ -1288,6 +1372,7 @@ async function checkAuth() {
   hideLogin();
   await carregarListas();
   await loadRecords();
+  carregarPreOS({ silencioso: true });
 }
 
 function applyRolePermissions() {
@@ -1403,6 +1488,7 @@ async function loadRecords(opts) {
   showTableLoading(false);
   renderTable({ manterPosicao: manter });
   updateStats();
+  preosAposRegistros();
 }
 
 function showTableLoading(on) {
@@ -1417,6 +1503,7 @@ function showTableLoading(on) {
 async function saveRecord() {
   if (currentRole === 'visualizador') { notify('Sem permissão para editar.', 'error'); return; }
   const eraEdicao = !!editingId;   // editar mantém a posição da lista; O.S. nova vai para o fim
+  const vincPreOS = eraEdicao ? null : preosVinculo;   // O.S. aberta a partir de uma pré-OS
   const atendente = document.getElementById('fAtendente').value.trim();
   const fazenda   = document.getElementById('fFazenda').value.trim();
   const status    = document.getElementById('fStatus').value;
@@ -1449,6 +1536,7 @@ async function saveRecord() {
     const { error } = await sb.from('atendimentos').insert(rec);
     if (error) { notify('Erro ao criar: ' + error.message, 'error'); btn.disabled=false; btn.textContent='Salvar O.S.'; return; }
     notify('Nova O.S. registrada!', 'success');
+    if (vincPreOS) await vincularPreOS(vincPreOS, rec.os);
   }
 
   btn.disabled=false; btn.textContent='Salvar O.S.';
@@ -1488,6 +1576,7 @@ function switchTab(tab, btn) {
   btn.classList.add('active');
   if (tab === 'indicadores') renderDashboard();
   if (tab === 'estoque') { loadEstoque(); }
+  if (tab === 'preos') carregarPreOS({ silencioso: preos.length > 0 });
   if (tab === 'editor') renderEditor();
   if (tab === 'registros') restaurarPosRegistros();       // volta para onde a lista estava
   if (tab === 'historico') {
@@ -2551,6 +2640,7 @@ async function openModal(id=null) {
 function closeModal() {
   document.getElementById('modalOverlay').classList.remove('open');
   editingId = null;
+  preosVinculo = null;
 }
 function closeModalIfOutside(e) {
   if (e.target === document.getElementById('modalOverlay')) closeModal();
@@ -2822,6 +2912,249 @@ async function removerItem(tipo, id) {
   renderEditor();
   notify(`"${item.valor}" removido da lista.`, 'success');
 }
+
+
+// ══════════════════════════════════════════
+// PRÉ-OS — dispositivos C-Com desconectados na Cowmed
+// A lista da Cowmed é lida a cada hora por uma tarefa agendada, que grava na tabela pre_os.
+// ══════════════════════════════════════════
+let preos = [];            // pré-OS ativas + reconectadas nos últimos 7 dias
+let preosSync = null;      // última sincronização (pre_os_sync_log)
+let preosVinculo = null;   // pré-OS cuja O.S. está sendo aberta no modal
+const PREOS_FUSO = 'America/Sao_Paulo';
+
+function preosSemAcento(s) { return String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
+function preosPartes(iso) {
+  const d = new Date(iso);
+  if (!iso || isNaN(d)) return null;
+  return new Intl.DateTimeFormat('pt-BR', { timeZone: PREOS_FUSO, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(d).reduce((a, x) => (a[x.type] = x.value, a), {});
+}
+function preosFmtDH(iso) { const p = preosPartes(iso); return p ? `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}` : '—'; }
+function preosFmtCurto(iso) { const p = preosPartes(iso); return p ? `${p.day}/${p.month} ${p.hour}:${p.minute}` : '—'; }
+function preosMinutos(iso) { return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000)); }
+function preosDuracao(iso) {
+  if (!iso) return '—';
+  const min = preosMinutos(iso);
+  if (min < 60) return '< 1 h';
+  const h = Math.floor(min / 60);
+  if (h < 24) return h + ' h';
+  const d = Math.floor(h / 24), r = h % 24;
+  return r ? `${d} d ${r} h` : `${d} d`;
+}
+function preosHa(iso) {
+  const min = preosMinutos(iso);
+  if (min < 1) return 'agora há pouco';
+  if (min < 60) return `há ${min} min`;
+  const h = Math.floor(min / 60);
+  return h < 24 ? `há ${h} h` : `há ${Math.floor(h / 24)} d`;
+}
+function preosUF(p) { return ((p.localidade || '').split('/')[1] || '').trim(); }
+function preosNumOS(n) { return '#' + String(n).padStart(3, '0'); }
+
+// O.S. "Em Trabalho" já abertas para o dispositivo (a mais recente primeiro)
+function preosOSEmTrabalho(cowmedId) {
+  return records.filter(r => (r.id || '').trim() === String(cowmedId) && normTxt(r.status) === 'em trabalho')
+                .map(r => r.os).sort((a, b) => b - a);
+}
+// situação mostrada na tela: abrir · atendimento (já tem O.S. em trabalho) · descartada · reconectada
+function preosDerivar(p) {
+  const osTrab = preosOSEmTrabalho(p.cowmed_id);
+  let sit;
+  if (p.encerrada_em) sit = 'reconectada';
+  else if (p.status === 'descartada') sit = 'descartada';
+  else if (osTrab.length) sit = 'atendimento';
+  else sit = 'abrir';
+  return { sit, osTrab, vinc: p.os ? records.find(r => r.os === p.os) : null };
+}
+
+async function carregarPreOS(opts) {
+  const silencioso = !!(opts && opts.silencioso);
+  const carregando = document.getElementById('preosLoading');
+  if (!silencioso && carregando) carregando.style.display = 'block';
+  try {
+    const corte = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 19) + 'Z';
+    const [rp, rs] = await Promise.all([
+      sb.from('pre_os').select('*').or(`encerrada_em.is.null,encerrada_em.gte.${corte}`)
+        .order('ultima_conexao', { ascending: false }).limit(2000),
+      sb.from('pre_os_sync_log').select('executada_em,total_cowmed,elegiveis,criadas,encerradas')
+        .order('executada_em', { ascending: false }).limit(1)
+    ]);
+    if (rp.error) throw rp.error;
+    preos = rp.data || [];
+    preosSync = (rs.data && rs.data[0]) || null;
+  } catch (e) {
+    console.error('Erro ao carregar pré-OS:', e);
+    if (!silencioso) notify('Erro ao carregar as pré-OS: ' + (e.message || e), 'error');
+  }
+  if (carregando) carregando.style.display = 'none';
+  preosAtualizarFiltros();
+  renderPreOS();
+  preosAtualizarBadge();
+  preosAtualizarSync();
+}
+
+// chamado sempre que a lista de O.S. é recarregada (muda quem já tem O.S. em trabalho)
+function preosAposRegistros() {
+  preosAtualizarFiltros();
+  preosAtualizarBadge();
+  if (activeTab === 'preos') renderPreOS();
+}
+
+function preosAtualizarFiltros() {
+  const ctSel = document.getElementById('preosFiltroContrato');
+  const ufSel = document.getElementById('preosFiltroUF');
+  if (!ctSel || !ufSel) return;
+  const reabastecer = (sel, primeira, valores) => {
+    const atual = sel.value;
+    sel.innerHTML = `<option value="">${primeira}</option>` + valores.map(v => `<option value="${escHtml(v)}">${escHtml(v)}</option>`).join('');
+    sel.value = valores.includes(atual) ? atual : '';
+  };
+  const ordenar = arr => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  reabastecer(ctSel, 'Todos os contratos', ordenar(preos.map(p => p.status_contratual)));
+  reabastecer(ufSel, 'Todos os estados', ordenar(preos.map(preosUF)));
+  const cont = { abrir: 0, atendimento: 0, descartada: 0, reconectada: 0 };
+  preos.forEach(p => { cont[preosDerivar(p).sit]++; });
+  const rot = { abrir: 'A abrir (sem O.S. em trabalho)', atendimento: 'Com O.S. em trabalho', descartada: 'Descartadas', reconectada: 'Reconectadas (7 dias)' };
+  document.querySelectorAll('#preosFiltroSit option').forEach(o => {
+    o.textContent = o.value ? `${rot[o.value]} · ${cont[o.value]}` : `Todas · ${preos.length}`;
+  });
+}
+
+function preosAtualizarBadge() {
+  const b = document.getElementById('preosBadge');
+  if (!b) return;
+  const n = preos.filter(p => preosDerivar(p).sit === 'abrir').length;
+  b.textContent = n;
+  b.style.display = n ? '' : 'none';
+}
+
+function preosAtualizarSync() {
+  const el = document.getElementById('preosSync');
+  if (!el) return;
+  if (!preosSync) { el.className = 'preos-sync parada'; el.innerHTML = '<span class="dot"></span>Nenhuma leitura da Cowmed ainda'; return; }
+  const min = preosMinutos(preosSync.executada_em);
+  const cls = min <= 90 ? 'ok' : (min <= 240 ? 'atraso' : 'parada');
+  el.className = 'preos-sync ' + cls;
+  el.innerHTML = `<span class="dot"></span>Cowmed lida ${preosFmtCurto(preosSync.executada_em)} (${preosHa(preosSync.executada_em)}) · ${preosSync.total_cowmed} desconectadas`
+    + (cls === 'ok' ? '' : ' · <b>lista desatualizada</b>');
+}
+
+function preosCelulaOS(p, d) {
+  if (d.osTrab.length) {
+    const extra = d.osTrab.length > 1 ? ` +${d.osTrab.length - 1}` : '';
+    const todas = d.osTrab.map(preosNumOS).join(', ');
+    return `<span class="badge badge-trabalho" title="O.S. em trabalho: ${todas}">${preosNumOS(d.osTrab[0])} em trabalho${extra}</span>`;
+  }
+  if (p.os) {
+    const st = d.vinc ? d.vinc.status : 'aberta';
+    const quem = p.os_aberta_por ? ` por ${p.os_aberta_por}` : '';
+    return `<span class="badge badge-semretorno" title="${escHtml('O.S. aberta pela pré-OS' + quem + ' — segue desconectado')}">${preosNumOS(p.os)} ${escHtml(st)}</span>`;
+  }
+  return '<span style="color:var(--text3)">—</span>';
+}
+
+function preosAcoes(p, d) {
+  if (d.sit === 'reconectada') return '<span style="color:var(--text3)">—</span>';
+  if (d.sit === 'descartada') return `<button class="btn btn-secondary btn-mini" onclick="preosRestaurar(${p.id})">Restaurar</button>`;
+  const principal = d.sit === 'abrir'
+    ? `<button class="btn btn-primary btn-mini" onclick="abrirOSdaPreOS(${p.id})">Abrir O.S.</button>`
+    : `<button class="btn btn-secondary btn-mini" title="Já existe O.S. em trabalho — abrir outra" onclick="abrirOSdaPreOS(${p.id})">Abrir outra</button>`;
+  return principal + ` <button class="btn btn-secondary btn-mini" title="Descartar esta pré-OS" onclick="preosDescartar(${p.id})">✕</button>`;
+}
+
+function renderPreOS() {
+  const corpo = document.getElementById('preosBody');
+  if (!corpo) return;
+  const q = preosSemAcento(document.getElementById('preosBusca').value);
+  const fsit = document.getElementById('preosFiltroSit').value;
+  const fct = document.getElementById('preosFiltroContrato').value;
+  const fuf = document.getElementById('preosFiltroUF').value;
+  const linhas = preos.map(p => ({ p, d: preosDerivar(p) })).filter(({ p, d }) =>
+    (!fsit || d.sit === fsit) && (!fct || p.status_contratual === fct) && (!fuf || preosUF(p) === fuf) &&
+    (!q || [p.fazenda, p.cowmed_id, p.localidade, p.topologia].some(v => preosSemAcento(v).includes(q)))
+  ).sort((a, b) => new Date(b.p.ultima_conexao) - new Date(a.p.ultima_conexao) || String(a.p.cowmed_id).localeCompare(String(b.p.cowmed_id)));
+  corpo.innerHTML = linhas.map(({ p, d }) => `<tr class="${d.sit === 'abrir' ? '' : 'preos-apagada'}">
+      <td title="${escHtml(p.fazenda)}">${escHtml(p.fazenda)}</td>
+      <td title="${escHtml(p.localidade || '')}">${escHtml(p.localidade || '—')}</td>
+      <td>${escHtml(p.status_contratual || '—')}</td>
+      <td class="os-num">${escHtml(p.cowmed_id)}</td>
+      <td>${escHtml(p.topologia || '—')}</td>
+      <td>${preosFmtDH(p.ultima_conexao)}</td>
+      <td>${p.encerrada_em ? 'voltou ' + preosFmtCurto(p.encerrada_em) : preosDuracao(p.ultima_conexao)}</td>
+      <td>${preosCelulaOS(p, d)}</td>
+      <td class="actions-cell">${preosAcoes(p, d)}</td>
+    </tr>`).join('');
+  document.getElementById('preosVazio').style.display = linhas.length ? 'none' : 'block';
+  document.getElementById('preosCount').textContent = `${linhas.length} pré-OS`;
+}
+
+// usuário logado → opção da lista de atendentes (João, Bruno, Gessé, Fellipe)
+function preosAtendenteDoUsuario() {
+  const opcoes = [...document.querySelectorAll('#fAtendente option')].map(o => o.value).filter(Boolean);
+  for (const fonte of [currentNome, (currentUser?.email || '').split('@')[0]]) {
+    const partes = preosSemAcento(fonte).split(/[^a-z]+/).filter(Boolean);
+    const achou = opcoes.find(o => partes.includes(preosSemAcento(o)));
+    if (achou) return achou;
+  }
+  return '';
+}
+
+// tipo do dispositivo: o da última O.S. do mesmo ID; sem histórico, só sugere quando o prefixo do ID é confiável
+function preosDispositivoSugerido(cowmedId) {
+  const hist = records.find(r => (r.id || '').trim() === String(cowmedId) && r.dispositivo);
+  let disp = hist ? hist.dispositivo : '';
+  if (!disp && /^\d{5}$/.test(cowmedId)) disp = ({ '2': 'Secundária 3.0', '3': 'Primária 4.0' })[cowmedId[0]] || '';
+  return [...document.querySelectorAll('#fDispositivo option')].some(o => o.value === disp) ? disp : '';
+}
+
+// "Abrir O.S.": abre o formulário de nova O.S. já preenchido (atendente = quem está logado)
+async function abrirOSdaPreOS(id) {
+  if (currentRole === 'visualizador') { notify('Sem permissão para abrir O.S.', 'error'); return; }
+  const p = preos.find(x => x.id === id);
+  if (!p) return;
+  const emTrab = preosOSEmTrabalho(p.cowmed_id);
+  if (emTrab.length && !confirm(`O dispositivo ${p.cowmed_id} já tem O.S. em trabalho (${emTrab.map(preosNumOS).join(', ')}).\n\nAbrir outra O.S. mesmo assim?`)) return;
+  await openModal();          // O.S. nova: zera o formulário e sugere o próximo número
+  preosVinculo = p.id;        // depois do openModal, que não mexe nisso; closeModal() limpa
+  const por = (campo, valor) => { const el = document.getElementById(campo); if (el && valor != null) el.value = valor; };
+  por('fAtendente', preosAtendenteDoUsuario());
+  por('fFazenda', p.fazenda_cod || '');
+  garantirOpcao('fStatus', 'Em Trabalho');
+  por('fStatus', 'Em Trabalho');
+  por('fID', p.cowmed_id);
+  por('fDispositivo', preosDispositivoSugerido(p.cowmed_id));
+  por('fObs', `Pré-OS: C-Com desconectado desde ${preosFmtDH(p.ultima_conexao)} · topologia ${p.topologia || '—'} · ${p.localidade || ''}`.trim());
+  if (!p.fazenda_cod) notify('Não achei o código da fazenda — preencha o campo Fazenda.', 'error');
+}
+
+async function preosAtualizar(id, campos) {
+  const { data, error } = await sb.from('pre_os').update(campos).eq('id', id).select('id');
+  if (error) { notify('Erro ao atualizar a pré-OS: ' + error.message, 'error'); return false; }
+  if (!data || !data.length) { notify('Sem permissão para alterar esta pré-OS.', 'error'); return false; }
+  return true;
+}
+// depois que a O.S. é salva: marca a pré-OS como "O.S. aberta" e guarda o número, quem abriu e quando
+async function vincularPreOS(preId, os) {
+  const ok = await preosAtualizar(preId, { status: 'os_aberta', os, os_aberta_por: currentNome || null, os_aberta_em: new Date().toISOString() });
+  if (!ok) notify('A O.S. foi criada, mas não consegui marcar a pré-OS.', 'error');
+  await carregarPreOS({ silencioso: true });
+}
+async function preosDescartar(id) {
+  if (currentRole === 'visualizador') return;
+  const p = preos.find(x => x.id === id);
+  if (!p) return;
+  if (!confirm(`Descartar a pré-OS de ${p.fazenda} (ID ${p.cowmed_id})?\n\nEla sai dos pendentes; dá para restaurar em "Descartadas".`)) return;
+  if (await preosAtualizar(id, { status: 'descartada' })) { notify('Pré-OS descartada.', 'success'); await carregarPreOS({ silencioso: true }); }
+}
+async function preosRestaurar(id) {
+  if (currentRole === 'visualizador') return;
+  if (await preosAtualizar(id, { status: 'pendente' })) { notify('Pré-OS restaurada.', 'success'); await carregarPreOS({ silencioso: true }); }
+}
+
+// atualização automática enquanto a aba está aberta
+setInterval(() => { if (activeTab === 'preos' && !document.hidden && currentUser) carregarPreOS({ silencioso: true }); }, 5 * 60 * 1000);
+setInterval(() => { if (activeTab === 'preos') preosAtualizarSync(); }, 60 * 1000);
 
 
 // ── Init ──
