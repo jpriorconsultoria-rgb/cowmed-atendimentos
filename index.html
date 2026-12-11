@@ -59,6 +59,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 14px;
     position: sticky;
     top: 0;
     z-index: 100;
@@ -88,8 +89,13 @@
     letter-spacing: .2px;
   }
 
-  .header-right { display:flex; align-items:center; gap:14px; }
+  .header-right { display:flex; align-items:center; gap:14px; min-width:0; }
   .header-stats { display:flex; gap:12px; }
+  /* quando as abas não cabem no cabeçalho: primeiro some o resumo (Concluídos/Em Trabalho/Trocas), depois o nome do
+     módulo (ajustarCabecalho) e, no limite, as abas rolam, com o "Sair" sempre à vista */
+  .logo, .header-user { flex-shrink:0; }
+  header.compacto .header-stats { display:none; }
+  header.compacto2 .logo-divider, header.compacto2 .logo-module { display:none; }
 
   .stat-pill {
     display: flex;
@@ -113,8 +119,13 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 4px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
+  .tab-nav::-webkit-scrollbar { display:none; }
   .tab-btn {
+    flex-shrink: 0;
     padding: 6px 16px;
     border-radius: 7px;
     border: none;
@@ -334,17 +345,35 @@
   #tab-preos table th:nth-child(4), #tab-preos table td:nth-child(4) { width:62px; }   /* ID */
   #tab-preos table th:nth-child(5), #tab-preos table td:nth-child(5) { width:92px; }   /* Topologia */
   #tab-preos table th:nth-child(6), #tab-preos table td:nth-child(6) { width:130px; }  /* Última conexão */
-  #tab-preos table th:nth-child(7), #tab-preos table td:nth-child(7) { width:124px; }  /* Sem conectar */
+  #tab-preos table th:nth-child(7), #tab-preos table td:nth-child(7) { width:150px; }  /* Sem conectar (+ nota da análise de 24 h) */
   #tab-preos table th:nth-child(8), #tab-preos table td:nth-child(8) { width:160px; }  /* O.S. */
   #tab-preos table th:nth-child(9), #tab-preos table td:nth-child(9) { width:142px; }  /* Ações */
   #tab-preos .preos-apagada td:not(.actions-cell) { opacity:.62; }
+  .preos-analise { display:block; margin-top:1px; font-size:11px; line-height:1.25; color:var(--text3); }
+  .preos-analise.concluida { color:var(--warning); font-weight:600; }
+  .preos-chip { display:inline-block; padding:2px 9px; border-radius:20px; font-size:11px; font-weight:600; white-space:nowrap; }
+  .preos-chip.ok     { background:rgba(47,214,122,.14); color:#2fd67a; }
+  .preos-chip.alerta { background:rgba(243,156,18,.14); color:#f39c12; }
+  /* ══ RETORNOS SEM O.S. ══ */
+  #tab-retornos th { cursor:default; }
+  #tab-retornos th:hover { color:var(--text2); }
+  #tab-retornos table th:nth-child(2), #tab-retornos table td:nth-child(2) { width:200px; }  /* Local */
+  #tab-retornos table th:nth-child(3), #tab-retornos table td:nth-child(3) { width:92px; }   /* Contrato */
+  #tab-retornos table th:nth-child(4), #tab-retornos table td:nth-child(4) { width:62px; }   /* ID */
+  #tab-retornos table th:nth-child(5), #tab-retornos table td:nth-child(5) { width:92px; }   /* Topologia */
+  #tab-retornos table th:nth-child(6), #tab-retornos table td:nth-child(6) { width:130px; }  /* Caiu em */
+  #tab-retornos table th:nth-child(7), #tab-retornos table td:nth-child(7) { width:130px; }  /* Voltou em */
+  #tab-retornos table th:nth-child(8), #tab-retornos table td:nth-child(8) { width:110px; }  /* Ficou fora */
+  #tab-retornos table th:nth-child(9), #tab-retornos table td:nth-child(9) { width:150px; }  /* Análise de 24 h */
   @media (max-width:1100px) {
-    #tab-preos table { min-width:1262px; }
+    #tab-preos table { min-width:1290px; }
     #tab-preos .table-scroll { overflow-x:auto; }
+    #tab-retornos table { min-width:1230px; }
+    #tab-retornos .table-scroll { overflow-x:auto; }
     .preos-sync { margin-left:0; }
   }
   @media (max-width:768px) {
-    #tab-preos .table-footer span:last-child { display:none; }
+    #tab-preos .table-footer span:last-child, #tab-retornos .table-footer span:last-child { display:none; }
   }
 
   /* ══ DASHBOARD ══ */
@@ -692,13 +721,14 @@
     <div class="tab-nav">
       <button class="tab-btn active" onclick="switchTab('registros', this)">📋 Registros</button>
       <button class="tab-btn"        onclick="switchTab('preos', this)">🔔 Pré-OS<span class="tab-badge" id="preosBadge" style="display:none"></span></button>
+      <button class="tab-btn"        onclick="switchTab('retornos', this)">🔄 Retornos sem O.S.</button>
       <button class="tab-btn"        onclick="switchTab('indicadores', this)">📊 Indicadores</button>
       <button class="tab-btn"        onclick="switchTab('historico', this)">🏠 Histórico da Fazenda</button>
       <button class="tab-btn"        onclick="switchTab('estoque', this)">📦 Estoque Suporte/PR</button>
       <button class="tab-btn" id="tabBtnEditor" style="display:none" onclick="switchTab('editor', this)">⚙️ Editor</button>
     </div>
   
-      <div style="display:flex;align-items:center;gap:10px;border-left:1px solid var(--border);padding-left:14px;margin-left:4px;">
+      <div class="header-user" style="display:flex;align-items:center;gap:10px;border-left:1px solid var(--border);padding-left:14px;margin-left:4px;">
         <span id="roleBadge" style="font-size:11px;color:var(--text2)"></span>
         <span id="userInfo" style="font-size:13px;font-weight:600;color:var(--text)"></span>
         <button onclick="doLogout()" style="background:var(--surface2);border:1px solid var(--border);color:var(--text2);border-radius:7px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;font-family:Inter,sans-serif;">Sair</button>
@@ -793,7 +823,7 @@
   <!-- ▸ TAB PRÉ-OS -->
   <div id="tab-preos" class="tab-content" style="flex-direction:column;">
     <div class="page-title">Pré-OS</div>
-    <div class="page-sub">Dispositivos C-Com desconectados na Cowmed · a lista é lida automaticamente a cada hora e cada dispositivo vira uma pré-OS</div>
+    <div class="page-sub">Dispositivos C-Com desconectados na Cowmed · lidos a cada hora · cada pré-OS fica 24 h em análise e sai da lista se o dispositivo voltar a conectar ou se abrirem O.S. para ele</div>
 
     <div class="toolbar">
       <button class="btn btn-secondary" onclick="carregarPreOS()">↻ Atualizar</button>
@@ -803,9 +833,10 @@
       </div>
       <select class="filter-select" id="preosFiltroSit" onchange="renderPreOS()" title="Situação da pré-OS">
         <option value="ativas">Desconectadas agora</option>
+        <option value="em_analise">Dentro das 24 h</option>
+        <option value="vencidas">Passou de 24 h</option>
         <option value="atendimento">Com O.S. em trabalho</option>
         <option value="descartada">Descartadas</option>
-        <option value="reconectada">Reconectadas (7 dias)</option>
         <option value="">Todas</option>
       </select>
       <select class="filter-select" id="preosFiltroContrato" onchange="renderPreOS()"><option value="">Todos os contratos</option></select>
@@ -839,7 +870,64 @@
       </div>
       <div class="table-footer">
         <span id="preosCount">0 pré-OS</span>
-        <span style="color:var(--text3);font-size:12px;">Novas desconexões entram a cada hora · ao reconectar, a pré-OS se encerra sozinha</span>
+        <span style="color:var(--text3);font-size:12px;">Sai da lista ao reconectar ou quando abrem O.S. (do dia da queda em diante) · as que voltaram sem O.S. ficam em "Retornos sem O.S."</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ▸ TAB RETORNOS SEM O.S. -->
+  <div id="tab-retornos" class="tab-content" style="flex-direction:column;">
+    <div class="page-title">Retornos sem O.S.</div>
+    <div class="page-sub">Pré-OS cujo dispositivo voltou a conectar sozinho, sem nenhuma O.S. aberta durante a queda · registro das que se resolveram sem intervenção</div>
+
+    <div class="toolbar">
+      <button class="btn btn-secondary" onclick="carregarRetornos()">↻ Atualizar</button>
+      <div class="search-box">
+        <span style="color:var(--text3);font-size:15px">⌕</span>
+        <input type="text" id="retBusca" placeholder="Buscar por fazenda, ID, local..." oninput="renderRetornos()">
+      </div>
+      <select class="filter-select" id="retPeriodo" onchange="carregarRetornos()" title="Período (data em que o dispositivo voltou)">
+        <option value="hoje">Hoje</option>
+        <option value="7">Últimos 7 dias</option>
+        <option value="30" selected>Últimos 30 dias</option>
+        <option value="">Todo o período</option>
+      </select>
+      <select class="filter-select" id="retJanela" onchange="renderRetornos()" title="Prazo de análise de 24 h">
+        <option value="">Todos os prazos</option>
+        <option value="dentro">Voltaram em até 24 h</option>
+        <option value="fora">Voltaram depois de 24 h</option>
+      </select>
+      <select class="filter-select" id="retContrato" onchange="renderRetornos()"><option value="">Todos os contratos</option></select>
+      <select class="filter-select" id="retUF" onchange="renderRetornos()"><option value="">Todos os estados</option></select>
+    </div>
+
+    <div class="table-wrap">
+      <div class="table-scroll">
+        <div id="retLoading" style="display:none;text-align:center;padding:20px;color:var(--text2);font-size:13px;">⏳ Carregando...</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Fazenda</th>
+              <th>Local</th>
+              <th>Contrato</th>
+              <th>ID</th>
+              <th>Topologia</th>
+              <th>Caiu em</th>
+              <th title="Hora da leitura em que o dispositivo deixou de aparecer como desconectado (a Cowmed é lida de hora em hora)">Voltou em</th>
+              <th>Ficou fora</th>
+              <th>Análise de 24 h</th>
+            </tr>
+          </thead>
+          <tbody id="retBody"></tbody>
+        </table>
+        <div id="retVazio" class="empty-state" style="display:none">
+          <div class="icon">🔄</div>
+          <p>Nenhum retorno sem O.S. neste período.</p>
+        </div>
+      </div>
+      <div class="table-footer">
+        <span id="retCount">0 retornos</span>
+        <span style="color:var(--text3);font-size:12px;">Sem O.S. do dia da queda ao dia da volta · a hora da volta é a da leitura (de hora em hora)</span>
       </div>
     </div>
   </div>
@@ -1577,6 +1665,7 @@ function switchTab(tab, btn) {
   if (tab === 'indicadores') renderDashboard();
   if (tab === 'estoque') { loadEstoque(); }
   if (tab === 'preos') carregarPreOS({ silencioso: preos.length > 0 });
+  if (tab === 'retornos') carregarRetornos({ silencioso: retornosCarregado });
   if (tab === 'editor') renderEditor();
   if (tab === 'registros') restaurarPosRegistros();       // volta para onde a lista estava
   if (tab === 'historico') {
@@ -2918,7 +3007,7 @@ async function removerItem(tipo, id) {
 // PRÉ-OS — dispositivos C-Com desconectados na Cowmed
 // A lista da Cowmed é lida a cada hora por uma tarefa agendada, que grava na tabela pre_os.
 // ══════════════════════════════════════════
-let preos = [];            // pré-OS ativas + reconectadas nos últimos 7 dias
+let preos = [];            // pré-OS desconectadas agora (as reconectadas ficam em "Retornos sem O.S.")
 let preosSync = null;      // última sincronização (pre_os_sync_log)
 let preosVinculo = null;   // pré-OS cuja O.S. está sendo aberta no modal
 const PREOS_FUSO = 'America/Sao_Paulo';
@@ -2933,15 +3022,14 @@ function preosPartes(iso) {
 function preosFmtDH(iso) { const p = preosPartes(iso); return p ? `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}` : '—'; }
 function preosFmtCurto(iso) { const p = preosPartes(iso); return p ? `${p.day}/${p.month} ${p.hour}:${p.minute}` : '—'; }
 function preosMinutos(iso) { return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000)); }
-function preosDuracao(iso) {
-  if (!iso) return '—';
-  const min = preosMinutos(iso);
+function preosFmtDur(min) {
   if (min < 60) return '< 1 h';
   const h = Math.floor(min / 60);
   if (h < 24) return h + ' h';
   const d = Math.floor(h / 24), r = h % 24;
   return r ? `${d} d ${r} h` : `${d} d`;
 }
+function preosDuracao(iso) { return iso ? preosFmtDur(preosMinutos(iso)) : '—'; }
 function preosHa(iso) {
   const min = preosMinutos(iso);
   if (min < 1) return 'agora há pouco';
@@ -2960,23 +3048,70 @@ function preosEstadoNome(p) {
 }
 function preosNumOS(n) { return '#' + String(n).padStart(3, '0'); }
 
+// ── análise de 24 h ──────────────────────────────────────────────────────────
+// Cada pré-OS fica 24 h em análise (contadas da última conexão do dispositivo). Ela sai da lista se o dispositivo
+// voltar a conectar (some da lista de desconectadas da Cowmed) ou se abrirem O.S. para ele. Passadas as 24 h sem
+// nenhuma das duas coisas, continua na lista, marcada como "análise concluída".
+const PREOS_ANALISE_H = 24;
+
+// dia (AAAA-MM-DD, horário de São Paulo) de um instante
+function preosDia(iso) { const p = preosPartes(iso); return p ? `${p.year}-${p.month}-${p.day}` : ''; }
+
+// O.S. agrupadas pelo ID do dispositivo (refeito quando a lista de O.S. é recarregada)
+let preosIdxOS = new Map(), preosIdxRef = null, preosIdxTam = -1;
+function preosIndiceOS() {
+  if (preosIdxRef !== records || preosIdxTam !== records.length) {
+    preosIdxOS = new Map();
+    for (const r of records) {
+      const k = (r.id || '').trim();
+      if (!k) continue;
+      if (!preosIdxOS.has(k)) preosIdxOS.set(k, []);
+      preosIdxOS.get(k).push(r);
+    }
+    preosIdxRef = records; preosIdxTam = records.length;
+  }
+  return preosIdxOS;
+}
+
 // O.S. "Em Trabalho" já abertas para o dispositivo (a mais recente primeiro)
 function preosOSEmTrabalho(cowmedId) {
-  return records.filter(r => (r.id || '').trim() === String(cowmedId) && normTxt(r.status) === 'em trabalho')
-                .map(r => r.os).sort((a, b) => b - a);
+  return (preosIndiceOS().get(String(cowmedId).trim()) || [])
+    .filter(r => normTxt(r.status) === 'em trabalho').map(r => r.os).sort((a, b) => b - a);
 }
-// situação mostrada na tela: abrir · atendimento (já tem O.S. em trabalho) · descartada · reconectada
-// "ativa" = abrir + atendimento: tudo que a última leitura da Cowmed mostra desconectado e ninguém descartou.
-// Ter O.S. em trabalho não esconde a pré-OS: abrir (ou não) outra O.S. é decisão de quem usa a tela.
-const preosAtiva = d => d.sit === 'abrir' || d.sit === 'atendimento';
+// O.S. abertas para ESTA queda: do mesmo dispositivo, com data de abertura do dia em que ele caiu em diante
+// (se a pré-OS já terminou, até o dia em que voltou), mais a O.S. aberta pelo botão da própria pré-OS.
+// O.S. de antes da queda não contam: o dispositivo segue na lista, com o selo "em trabalho".
+function preosOSDaQueda(p) {
+  const nums = new Set();
+  const ini = preosDia(p.ultima_conexao), fim = p.encerrada_em ? preosDia(p.encerrada_em) : '9999-12-31';
+  if (ini) for (const r of (preosIndiceOS().get(String(p.cowmed_id).trim()) || [])) {
+    if (r.abertura && r.abertura >= ini && r.abertura <= fim) nums.add(r.os);
+  }
+  if (p.os && records.some(r => r.os === p.os)) nums.add(p.os);
+  return [...nums].sort((a, b) => b - a);
+}
+// situação: abrir · atendimento (tem O.S. em trabalho de antes da queda) · descartada → ficam na lista
+//           reconectada (voltou a conectar) · com_os (já abriram O.S. para esta queda) → saem da lista
+const preosAtiva   = d => d.sit === 'abrir' || d.sit === 'atendimento';        // na lista e não descartada
+const preosNaLista = d => d.sit !== 'reconectada' && d.sit !== 'com_os';
 function preosDerivar(p) {
+  const osQueda = preosOSDaQueda(p);
   const osTrab = preosOSEmTrabalho(p.cowmed_id);
   let sit;
   if (p.encerrada_em) sit = 'reconectada';
+  else if (osQueda.length) sit = 'com_os';
   else if (p.status === 'descartada') sit = 'descartada';
   else if (osTrab.length) sit = 'atendimento';
   else sit = 'abrir';
-  return { sit, osTrab, vinc: p.os ? records.find(r => r.os === p.os) : null };
+  const horas = p.ultima_conexao ? (Date.now() - new Date(p.ultima_conexao).getTime()) / 36e5 : 0;
+  return { sit, osTrab, osQueda, horas, venceu: horas >= PREOS_ANALISE_H, vinc: p.os ? records.find(r => r.os === p.os) : null };
+}
+function preosPassaSit(f, d) {
+  if (!f) return true;                                          // "Todas": tudo que está na lista (inclui descartadas)
+  if (f === 'ativas') return preosAtiva(d);
+  if (f === 'em_analise') return preosAtiva(d) && !d.venceu;
+  if (f === 'vencidas') return preosAtiva(d) && d.venceu;
+  return d.sit === f;
 }
 
 async function carregarPreOS(opts) {
@@ -2984,10 +3119,9 @@ async function carregarPreOS(opts) {
   const carregando = document.getElementById('preosLoading');
   if (!silencioso && carregando) carregando.style.display = 'block';
   try {
-    const corte = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 19) + 'Z';
     const [rp, rs] = await Promise.all([
-      sb.from('pre_os').select('*').or(`encerrada_em.is.null,encerrada_em.gte.${corte}`)
-        .order('ultima_conexao', { ascending: false }).limit(2000),
+      sb.from('pre_os').select('*').is('encerrada_em', null)      // as reconectadas saem da lista (ver "Retornos sem O.S.")
+        .order('ultima_conexao', { ascending: false }).limit(1000),
       sb.from('pre_os_sync_log').select('executada_em,total_cowmed,elegiveis,criadas,encerradas')
         .order('executada_em', { ascending: false }).limit(1)
     ]);
@@ -3010,26 +3144,35 @@ function preosAposRegistros() {
   preosAtualizarFiltros();
   preosAtualizarBadge();
   if (activeTab === 'preos') renderPreOS();
+  if (activeTab === 'retornos') renderRetornos();
 }
+
+// preenche uma lista de seleção ("Todos os ...") mantendo a escolha atual quando ela ainda existe
+function preosReabastecer(sel, primeira, valores) {
+  const atual = sel.value;
+  sel.innerHTML = `<option value="">${primeira}</option>` + valores.map(v => `<option value="${escHtml(v)}">${escHtml(v)}</option>`).join('');
+  sel.value = valores.includes(atual) ? atual : '';
+}
+const preosOrdenar = arr => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
 function preosAtualizarFiltros() {
   const ctSel = document.getElementById('preosFiltroContrato');
   const ufSel = document.getElementById('preosFiltroUF');
   if (!ctSel || !ufSel) return;
-  const reabastecer = (sel, primeira, valores) => {
-    const atual = sel.value;
-    sel.innerHTML = `<option value="">${primeira}</option>` + valores.map(v => `<option value="${escHtml(v)}">${escHtml(v)}</option>`).join('');
-    sel.value = valores.includes(atual) ? atual : '';
-  };
-  const ordenar = arr => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  reabastecer(ctSel, 'Todos os contratos', ordenar(preos.map(p => p.status_contratual)));
-  reabastecer(ufSel, 'Todos os estados', ordenar(preos.map(preosUF)));
-  const cont = { abrir: 0, atendimento: 0, descartada: 0, reconectada: 0 };
-  preos.forEach(p => { cont[preosDerivar(p).sit]++; });
-  cont.ativas = cont.abrir + cont.atendimento;
-  const rot = { ativas: 'Desconectadas agora', atendimento: 'Com O.S. em trabalho', descartada: 'Descartadas', reconectada: 'Reconectadas (7 dias)' };
+  preosReabastecer(ctSel, 'Todos os contratos', preosOrdenar(preos.map(p => p.status_contratual)));
+  preosReabastecer(ufSel, 'Todos os estados', preosOrdenar(preos.map(preosUF)));
+  const cont = { ativas: 0, em_analise: 0, vencidas: 0, atendimento: 0, descartada: 0, todas: 0 };
+  preos.forEach(p => {
+    const d = preosDerivar(p);
+    if (!preosNaLista(d)) return;
+    cont.todas++;
+    if (preosAtiva(d)) { cont.ativas++; if (d.venceu) cont.vencidas++; else cont.em_analise++; }
+    if (d.sit === 'atendimento') cont.atendimento++;
+    if (d.sit === 'descartada') cont.descartada++;
+  });
+  const rot = { ativas: 'Desconectadas agora', em_analise: 'Dentro das 24 h', vencidas: 'Passou de 24 h', atendimento: 'Com O.S. em trabalho', descartada: 'Descartadas' };
   document.querySelectorAll('#preosFiltroSit option').forEach(o => {
-    o.textContent = o.value ? `${rot[o.value]} · ${cont[o.value]}` : `Todas · ${preos.length}`;
+    o.textContent = o.value ? `${rot[o.value]} · ${cont[o.value]}` : `Todas · ${cont.todas}`;
   });
 }
 
@@ -3066,8 +3209,16 @@ function preosCelulaOS(p, d) {
   return '<span style="color:var(--text3)">—</span>';
 }
 
+// "Sem conectar" + nota da análise de 24 h (só para as que estão na lista e não foram descartadas)
+function preosCelulaFora(p, d) {
+  const base = preosDuracao(p.ultima_conexao);
+  if (!preosAtiva(d)) return base;
+  if (d.venceu) return `${base}<span class="preos-analise concluida" title="Passaram as 24 h de análise: o dispositivo segue desconectado e sem O.S. aberta">análise concluída</span>`;
+  const falta = Math.max(1, Math.ceil(PREOS_ANALISE_H - d.horas));
+  return `${base}<span class="preos-analise" title="Em análise por 24 h: sai da lista se o dispositivo voltar a conectar ou se abrirem O.S. para ele">análise · faltam ${falta} h</span>`;
+}
+
 function preosAcoes(p, d) {
-  if (d.sit === 'reconectada') return '<span style="color:var(--text3)">—</span>';
   if (d.sit === 'descartada') return `<button class="btn btn-secondary btn-mini" onclick="preosRestaurar(${p.id})">Restaurar</button>`;
   const principal = d.sit === 'abrir'
     ? `<button class="btn btn-primary btn-mini" onclick="abrirOSdaPreOS(${p.id})">Abrir O.S.</button>`
@@ -3083,7 +3234,7 @@ function renderPreOS() {
   const fct = document.getElementById('preosFiltroContrato').value;
   const fuf = document.getElementById('preosFiltroUF').value;
   const linhas = preos.map(p => ({ p, d: preosDerivar(p) })).filter(({ p, d }) =>
-    (!fsit || d.sit === fsit || (fsit === 'ativas' && preosAtiva(d))) && (!fct || p.status_contratual === fct) && (!fuf || preosUF(p) === fuf) &&
+    preosNaLista(d) && preosPassaSit(fsit, d) && (!fct || p.status_contratual === fct) && (!fuf || preosUF(p) === fuf) &&
     (!q || [p.fazenda, p.cowmed_id, p.localidade, preosEstadoNome(p), p.topologia].some(v => preosSemAcento(v).includes(q)))
   ).sort((a, b) => new Date(b.p.ultima_conexao) - new Date(a.p.ultima_conexao) || String(a.p.cowmed_id).localeCompare(String(b.p.cowmed_id)));
   corpo.innerHTML = linhas.map(({ p, d }) => `<tr class="${preosAtiva(d) ? '' : 'preos-apagada'}">
@@ -3093,7 +3244,7 @@ function renderPreOS() {
       <td class="os-num">${escHtml(p.cowmed_id)}</td>
       <td>${escHtml(p.topologia || '—')}</td>
       <td>${preosFmtDH(p.ultima_conexao)}</td>
-      <td>${p.encerrada_em ? 'voltou ' + preosFmtCurto(p.encerrada_em) : preosDuracao(p.ultima_conexao)}</td>
+      <td>${preosCelulaFora(p, d)}</td>
       <td>${preosCelulaOS(p, d)}</td>
       <td class="actions-cell">${preosAcoes(p, d)}</td>
     </tr>`).join('');
@@ -3164,10 +3315,115 @@ async function preosRestaurar(id) {
   if (await preosAtualizar(id, { status: 'pendente' })) { notify('Pré-OS restaurada.', 'success'); await carregarPreOS({ silencioso: true }); }
 }
 
+// ══════════════════════════════════════════
+// RETORNOS SEM O.S.
+// ══════════════════════════════════════════
+// Registro das pré-OS que reconectaram (sumiram da lista de desconectadas da Cowmed) sem nenhuma O.S. aberta
+// para o dispositivo do dia da queda ao dia da volta. A hora da volta é a da leitura que notou (de hora em hora).
+let retornos = [], retornosCarregado = false;
+
+function retornosCorte() {
+  const f = document.getElementById('retPeriodo').value;
+  if (!f) return null;                                                         // todo o período
+  if (f === 'hoje') return new Date(preosDia(new Date().toISOString()) + 'T00:00:00-03:00').toISOString();   // 00:00 de hoje (São Paulo)
+  return new Date(Date.now() - (+f) * 864e5).toISOString();
+}
+
+async function carregarRetornos(opts) {
+  const silencioso = !!(opts && opts.silencioso);
+  const carregando = document.getElementById('retLoading');
+  if (!silencioso && carregando) carregando.style.display = 'block';
+  try {
+    const corte = retornosCorte();
+    let todas = [], de = 0;
+    for (;;) {                                           // o Supabase entrega 1000 por vez
+      let q = sb.from('pre_os').select('*').not('encerrada_em', 'is', null);
+      if (corte) q = q.gte('encerrada_em', corte);
+      const { data, error } = await q.order('encerrada_em', { ascending: false }).order('id', { ascending: false }).range(de, de + 999);
+      if (error) throw error;
+      todas = todas.concat(data || []);
+      if (!data || data.length < 1000) break;
+      de += 1000;
+    }
+    retornos = todas;
+    retornosCarregado = true;
+  } catch (e) {
+    console.error('Erro ao carregar os retornos:', e);
+    if (!silencioso) notify('Erro ao carregar os retornos sem O.S.: ' + (e.message || e), 'error');
+  }
+  if (carregando) carregando.style.display = 'none';
+  retornosAtualizarFiltros();
+  renderRetornos();
+}
+
+function retornosAtualizarFiltros() {
+  const ctSel = document.getElementById('retContrato'), ufSel = document.getElementById('retUF');
+  if (!ctSel || !ufSel) return;
+  preosReabastecer(ctSel, 'Todos os contratos', preosOrdenar(retornos.map(p => p.status_contratual)));
+  preosReabastecer(ufSel, 'Todos os estados', preosOrdenar(retornos.map(preosUF)));
+}
+
+function renderRetornos() {
+  const corpo = document.getElementById('retBody');
+  if (!corpo) return;
+  const q = preosSemAcento(document.getElementById('retBusca').value);
+  const fj = document.getElementById('retJanela').value;
+  const fct = document.getElementById('retContrato').value;
+  const fuf = document.getElementById('retUF').value;
+  const limite = PREOS_ANALISE_H * 60;
+  const linhas = retornos
+    .filter(p => !preosOSDaQueda(p).length)                                        // sem O.S. da queda à volta
+    .map(p => ({ p, min: Math.max(0, Math.round((new Date(p.encerrada_em) - new Date(p.ultima_conexao)) / 60000)) }))
+    .filter(({ p, min }) =>
+      (!fj || (fj === 'dentro') === (min <= limite)) && (!fct || p.status_contratual === fct) && (!fuf || preosUF(p) === fuf) &&
+      (!q || [p.fazenda, p.cowmed_id, p.localidade, preosEstadoNome(p), p.topologia].some(v => preosSemAcento(v).includes(q))));
+  corpo.innerHTML = linhas.map(({ p, min }) => `<tr>
+      <td title="${escHtml(p.fazenda)}">${escHtml(p.fazenda)}</td>
+      <td title="${escHtml(p.localidade || '')}">${escHtml(p.localidade || '—')}</td>
+      <td>${escHtml(p.status_contratual || '—')}</td>
+      <td class="os-num">${escHtml(p.cowmed_id)}</td>
+      <td>${escHtml(p.topologia || '—')}</td>
+      <td>${preosFmtDH(p.ultima_conexao)}</td>
+      <td>${preosFmtDH(p.encerrada_em)}</td>
+      <td>${preosFmtDur(min)}</td>
+      <td>${min <= limite ? '<span class="preos-chip ok" title="Voltou a conectar dentro das 24 h de análise">até 24 h</span>' : '<span class="preos-chip alerta" title="Voltou depois de passadas as 24 h de análise">após 24 h</span>'}</td>
+    </tr>`).join('');
+  document.getElementById('retVazio').style.display = linhas.length ? 'none' : 'block';
+  const n = linhas.length;
+  const dentro = linhas.filter(l => l.min <= limite).length;
+  const media = n ? Math.round(linhas.reduce((s, l) => s + l.min, 0) / n) : 0;
+  document.getElementById('retCount').textContent = n
+    ? `${n} ${n === 1 ? 'retorno' : 'retornos'} sem O.S. · média fora do ar ${preosFmtDur(media)} · ${Math.round(100 * dentro / n)}% em até 24 h`
+    : '0 retornos';
+}
+
 // atualização automática enquanto a aba está aberta
 setInterval(() => { if (activeTab === 'preos' && !document.hidden && currentUser) carregarPreOS({ silencioso: true }); }, 5 * 60 * 1000);
+setInterval(() => { if (activeTab === 'retornos' && !document.hidden && currentUser) carregarRetornos({ silencioso: true }); }, 5 * 60 * 1000);
 setInterval(() => { if (activeTab === 'preos') preosAtualizarSync(); }, 60 * 1000);
 
+
+// ── Cabeçalho: só esconde o que atrapalha quando as abas não cabem ──
+// 1º some o resumo (Concluídos/Em Trabalho/Trocas), 2º o nome do módulo; se ainda assim não couber, as abas rolam
+// (o "Sair" nunca sai da tela). Refeito ao redimensionar, quando o conteúdo do cabeçalho muda e quando a fonte carrega.
+let cabecalhoPendente = false;
+function ajustarCabecalho() {
+  if (cabecalhoPendente) return;
+  cabecalhoPendente = true;
+  requestAnimationFrame(() => {
+    cabecalhoPendente = false;
+    const h = document.querySelector('header'), nav = h && h.querySelector('.tab-nav');
+    if (!nav || h.offsetParent === null) return;
+    h.classList.remove('compacto', 'compacto2');
+    if (innerWidth <= 768) return;                                  // no celular o cabeçalho já é em coluna e as abas rolam
+    const aperta = () => nav.scrollWidth > nav.clientWidth + 1 || h.scrollWidth > h.clientWidth + 1;
+    if (aperta()) { h.classList.add('compacto'); if (aperta()) h.classList.add('compacto2'); }
+  });
+}
+window.addEventListener('resize', ajustarCabecalho);
+if (document.fonts) { document.fonts.ready.then(ajustarCabecalho); document.fonts.addEventListener('loadingdone', ajustarCabecalho); }
+new MutationObserver(ajustarCabecalho).observe(document.querySelector('header'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style'] });
+new MutationObserver(ajustarCabecalho).observe(document.getElementById('appContent'), { attributes: true, attributeFilter: ['style'] });
 
 // ── Init ──
 function initApp() { checkAuth(); }
