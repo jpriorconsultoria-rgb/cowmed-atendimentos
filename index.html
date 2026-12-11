@@ -25,6 +25,7 @@
     --accent-bg: rgba(47,214,122,.10);
     --danger:    #e74c3c;
     --warning:   #f39c12;
+    --gold:      #f5b942;
     --info:      #3b9eff;
     --text:      #e6f2ec;
     --text2:     #7dab91;
@@ -354,6 +355,11 @@
   .preos-chip { display:inline-block; padding:2px 9px; border-radius:20px; font-size:11px; font-weight:600; white-space:nowrap; }
   .preos-chip.ok     { background:rgba(47,214,122,.14); color:#2fd67a; }
   .preos-chip.alerta { background:rgba(243,156,18,.14); color:#f39c12; }
+  /* ★ fazenda de alto valor (abas Registros, Pré-OS e Retornos sem O.S.) */
+  .av-selo { display:inline-flex; align-items:center; justify-content:center; flex:none; width:16px; height:16px; margin-right:6px;
+             border-radius:50%; background:rgba(245,185,66,.16); border:1px solid rgba(245,185,66,.55); color:var(--gold);
+             font-size:10px; line-height:1; vertical-align:-3px; cursor:help; }
+  tr.av-linha > td:first-child { box-shadow:inset 3px 0 0 var(--gold); }
   /* ══ RETORNOS SEM O.S. ══ */
   #tab-retornos th { cursor:default; }
   #tab-retornos th:hover { color:var(--text2); }
@@ -764,6 +770,10 @@
         <option>Gessé</option>
         <option>João</option>
       </select>
+      <select class="filter-select" id="filterAV" onchange="renderTable()" title="Fazendas de alto valor (★)">
+        <option value="">Todas as fazendas</option>
+        <option value="alto">★ Alto valor</option>
+      </select>
       <div class="date-filter" id="dateFilter">
         <div class="df-grupo df-tipo">
           <span class="date-filter-icon" title="Filtrar por data">📅</span>
@@ -841,6 +851,10 @@
       </select>
       <select class="filter-select" id="preosFiltroContrato" onchange="renderPreOS()"><option value="">Todos os contratos</option></select>
       <select class="filter-select" id="preosFiltroUF" onchange="renderPreOS()"><option value="">Todos os estados</option></select>
+      <select class="filter-select" id="preosFiltroAV" onchange="renderPreOS()" title="Fazendas de alto valor (★)">
+        <option value="">Todas as fazendas</option>
+        <option value="alto">★ Alto valor</option>
+      </select>
       <span class="preos-sync" id="preosSync"></span>
     </div>
 
@@ -899,6 +913,10 @@
       </select>
       <select class="filter-select" id="retContrato" onchange="renderRetornos()"><option value="">Todos os contratos</option></select>
       <select class="filter-select" id="retUF" onchange="renderRetornos()"><option value="">Todos os estados</option></select>
+      <select class="filter-select" id="retAV" onchange="renderRetornos()" title="Fazendas de alto valor (★)">
+        <option value="">Todas as fazendas</option>
+        <option value="alto">★ Alto valor</option>
+      </select>
     </div>
 
     <div class="table-wrap">
@@ -1458,7 +1476,7 @@ async function checkAuth() {
   document.getElementById('roleBadge').textContent = badges[currentRole] || '👤 Atendente';
   applyRolePermissions();
   hideLogin();
-  await carregarListas();
+  await Promise.all([carregarListas(), carregarAltoValor()]);
   await loadRecords();
   carregarPreOS({ silencioso: true });
 }
@@ -1511,6 +1529,7 @@ async function doLogin() {
 async function doLogout() {
   await sb.auth.signOut();
   records = [];
+  altoValor = new Map();
   showLogin();
 }
 
@@ -1518,6 +1537,40 @@ async function doLogout() {
 document.getElementById('loginPass')?.addEventListener('keydown', e => {
   if (e.key === 'Enter') doLogin();
 });
+
+// ══════════════════════════════════════════
+// FAZENDAS DE ALTO VALOR
+// ══════════════════════════════════════════
+// A lista fica no Supabase (tabela fazendas_alto_valor: código da fazenda + nome). As fazendas dela ganham o selo ★
+// nas abas Registros, Pré-OS e Retornos sem O.S. e o filtro "★ Alto valor". Sem a tabela ou sem rede, nada é marcado.
+let altoValor = new Map();                      // código da fazenda → nome ('' quando não há)
+const ehAltoValor = cod => !!cod && altoValor.has(String(cod).trim());
+// código da fazenda de uma pré-OS (fazenda_cod; se faltar, o número que abre o nome: "1594 - Fazenda Neri")
+const codFazendaPreos = p => String(p.fazenda_cod || ((p.fazenda || '').match(/^\s*(\d+)/) || [])[1] || '').trim();
+function seloAltoValor(cod) {
+  if (!ehAltoValor(cod)) return '';
+  const nome = altoValor.get(String(cod).trim());
+  return `<span class="av-selo" title="Fazenda de alto valor${nome ? ' · ' + escHtml(nome) : ''}">★</span>`;
+}
+async function carregarAltoValor() {
+  try {
+    const { data, error } = await sb.from('fazendas_alto_valor').select('cod,nome').limit(5000);
+    if (error) throw error;
+    altoValor = new Map((data || []).map(r => [String(r.cod).trim(), r.nome || '']));
+    return true;
+  } catch (e) { console.warn('Lista de fazendas de alto valor indisponível:', e); return false; }
+}
+// releitura periódica: se a lista mudou no banco, redesenha as três abas sem mexer na posição da lista
+async function atualizarAltoValor() {
+  const assinatura = () => [...altoValor].map(([c, n]) => c + ':' + n).sort().join('|');
+  const antes = assinatura();
+  if (!(await carregarAltoValor()) || assinatura() === antes) return;
+  if (records.length) renderTable({ manterPosicao: true });
+  preosAtualizarFiltros();
+  if (activeTab === 'preos') renderPreOS();
+  if (activeTab === 'retornos') renderRetornos();
+}
+setInterval(() => { if (currentUser && !document.hidden) atualizarAltoValor(); }, 10 * 60 * 1000);
 
 // ══════════════════════════════════════════
 // CARREGAR DADOS DO SUPABASE
@@ -1692,10 +1745,11 @@ let alturaMedida = false;
 let janelaIni = -1, janelaFim = -1;   // linhas [ini, fim) desenhadas agora (-1 = precisa desenhar)
 
 function linhaHTML(r) {
-  return `<tr data-os="${r.os}">`
+  const av = ehAltoValor(r.fazenda);
+  return `<tr data-os="${r.os}"${av ? ' class="av-linha"' : ''}>`
     + `<td><span class="os-num">#${String(r.os).padStart(3,'0')}</span></td>`
     + `<td>${r.atendente||'—'}</td>`
-    + `<td>${r.fazenda||'—'}</td>`
+    + `<td>${av ? seloAltoValor(r.fazenda) : ''}${r.fazenda||'—'}</td>`
     + `<td><select onchange="updateStatus(${r.os}, this.value, '${r.conclusao}')" style="background:transparent;border:none;cursor:pointer;font-family:'Inter',sans-serif;font-size:12px;font-weight:600;border-radius:20px;padding:3px 8px;outline:none;color:${statusColor(r.status)};background:${statusBg(r.status)};">${statusOptionsHTML(r.status)}</select></td>`
     + `<td>${r.dispositivo||'—'}</td>`
     + `<td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text2)">${r.id||'—'}</td>`
@@ -1792,12 +1846,14 @@ function renderTable(opts) {
   const search = document.getElementById('search').value.toLowerCase();
   const fs = document.getElementById('filterStatus').value;
   const fa = document.getElementById('filterAtendente').value;
+  const fav = document.getElementById('filterAV').value;
   const per = periodoFiltro();
 
   let filtered = records.filter(r => {
     const ms = !search || [r.fazenda,r.atendente,r.diagnostico,r.obs,String(r.os),r.id]
       .some(v => v && String(v).toLowerCase().includes(search));
     return ms && (!fs || r.status===fs) && (!fa || r.atendente===fa)
+      && (!fav || ehAltoValor(r.fazenda))
       && (!per.ativo || dentroDoPeriodo(r[per.tipo], per));
   });
   filtered.sort((a,b) => {
@@ -1806,7 +1862,7 @@ function renderTable(opts) {
     return av<bv?-sortDir:av>bv?sortDir:0;
   });
 
-  const txtPer = per.ativo ? ' · ' + descreverPeriodo(per) : '';
+  const txtPer = (fav ? ' · ★ alto valor' : '') + (per.ativo ? ' · ' + descreverPeriodo(per) : '');
   listaFiltrada = filtered;
   janelaIni = janelaFim = -1;   // a lista mudou: as linhas desenhadas (se houver) não valem mais
   if (!filtered.length) {
@@ -3161,7 +3217,7 @@ function preosAtualizarFiltros() {
   if (!ctSel || !ufSel) return;
   preosReabastecer(ctSel, 'Todos os contratos', preosOrdenar(preos.map(p => p.status_contratual)));
   preosReabastecer(ufSel, 'Todos os estados', preosOrdenar(preos.map(preosUF)));
-  const cont = { ativas: 0, em_analise: 0, vencidas: 0, atendimento: 0, descartada: 0, todas: 0 };
+  const cont = { ativas: 0, em_analise: 0, vencidas: 0, atendimento: 0, descartada: 0, todas: 0, alto: 0 };
   preos.forEach(p => {
     const d = preosDerivar(p);
     if (!preosNaLista(d)) return;
@@ -3169,11 +3225,14 @@ function preosAtualizarFiltros() {
     if (preosAtiva(d)) { cont.ativas++; if (d.venceu) cont.vencidas++; else cont.em_analise++; }
     if (d.sit === 'atendimento') cont.atendimento++;
     if (d.sit === 'descartada') cont.descartada++;
+    if (ehAltoValor(codFazendaPreos(p))) cont.alto++;
   });
   const rot = { ativas: 'Desconectadas agora', em_analise: 'Dentro das 24 h', vencidas: 'Passou de 24 h', atendimento: 'Com O.S. em trabalho', descartada: 'Descartadas' };
   document.querySelectorAll('#preosFiltroSit option').forEach(o => {
     o.textContent = o.value ? `${rot[o.value]} · ${cont[o.value]}` : `Todas · ${cont.todas}`;
   });
+  const avOpt = document.querySelector('#preosFiltroAV option[value="alto"]');
+  if (avOpt) avOpt.textContent = `★ Alto valor · ${cont.alto}`;
 }
 
 function preosAtualizarBadge() {
@@ -3233,12 +3292,14 @@ function renderPreOS() {
   const fsit = document.getElementById('preosFiltroSit').value;
   const fct = document.getElementById('preosFiltroContrato').value;
   const fuf = document.getElementById('preosFiltroUF').value;
+  const fav = document.getElementById('preosFiltroAV').value;
   const linhas = preos.map(p => ({ p, d: preosDerivar(p) })).filter(({ p, d }) =>
     preosNaLista(d) && preosPassaSit(fsit, d) && (!fct || p.status_contratual === fct) && (!fuf || preosUF(p) === fuf) &&
+    (!fav || ehAltoValor(codFazendaPreos(p))) &&
     (!q || [p.fazenda, p.cowmed_id, p.localidade, preosEstadoNome(p), p.topologia].some(v => preosSemAcento(v).includes(q)))
   ).sort((a, b) => new Date(b.p.ultima_conexao) - new Date(a.p.ultima_conexao) || String(a.p.cowmed_id).localeCompare(String(b.p.cowmed_id)));
-  corpo.innerHTML = linhas.map(({ p, d }) => `<tr class="${preosAtiva(d) ? '' : 'preos-apagada'}">
-      <td title="${escHtml(p.fazenda)}">${escHtml(p.fazenda)}</td>
+  corpo.innerHTML = linhas.map(({ p, d }) => `<tr class="${[preosAtiva(d) ? '' : 'preos-apagada', ehAltoValor(codFazendaPreos(p)) ? 'av-linha' : ''].filter(Boolean).join(' ')}">
+      <td title="${escHtml(p.fazenda)}">${seloAltoValor(codFazendaPreos(p))}${escHtml(p.fazenda)}</td>
       <td title="${escHtml(p.localidade || '')}">${escHtml(p.localidade || '—')}</td>
       <td>${escHtml(p.status_contratual || '—')}</td>
       <td class="os-num">${escHtml(p.cowmed_id)}</td>
@@ -3370,15 +3431,17 @@ function renderRetornos() {
   const fj = document.getElementById('retJanela').value;
   const fct = document.getElementById('retContrato').value;
   const fuf = document.getElementById('retUF').value;
+  const fav = document.getElementById('retAV').value;
   const limite = PREOS_ANALISE_H * 60;
   const linhas = retornos
     .filter(p => !preosOSDaQueda(p).length)                                        // sem O.S. da queda à volta
     .map(p => ({ p, min: Math.max(0, Math.round((new Date(p.encerrada_em) - new Date(p.ultima_conexao)) / 60000)) }))
     .filter(({ p, min }) =>
       (!fj || (fj === 'dentro') === (min <= limite)) && (!fct || p.status_contratual === fct) && (!fuf || preosUF(p) === fuf) &&
+      (!fav || ehAltoValor(codFazendaPreos(p))) &&
       (!q || [p.fazenda, p.cowmed_id, p.localidade, preosEstadoNome(p), p.topologia].some(v => preosSemAcento(v).includes(q))));
-  corpo.innerHTML = linhas.map(({ p, min }) => `<tr>
-      <td title="${escHtml(p.fazenda)}">${escHtml(p.fazenda)}</td>
+  corpo.innerHTML = linhas.map(({ p, min }) => `<tr${ehAltoValor(codFazendaPreos(p)) ? ' class="av-linha"' : ''}>
+      <td title="${escHtml(p.fazenda)}">${seloAltoValor(codFazendaPreos(p))}${escHtml(p.fazenda)}</td>
       <td title="${escHtml(p.localidade || '')}">${escHtml(p.localidade || '—')}</td>
       <td>${escHtml(p.status_contratual || '—')}</td>
       <td class="os-num">${escHtml(p.cowmed_id)}</td>
