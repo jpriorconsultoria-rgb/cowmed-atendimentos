@@ -360,6 +360,17 @@
              border-radius:50%; background:rgba(245,185,66,.16); border:1px solid rgba(245,185,66,.55); color:var(--gold);
              font-size:10px; line-height:1; vertical-align:-3px; cursor:help; }
   tr.av-linha > td:first-child { box-shadow:inset 3px 0 0 var(--gold); }
+  /* Editor de Listas: Status + Alto valor numa coluna, Diagnóstico na outra (uma coluna só em telas estreitas) */
+  .editor-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:start; }
+  .editor-col  { display:flex; flex-direction:column; gap:16px; min-width:0; }
+  @media (max-width:900px) { .editor-grid { grid-template-columns:1fr; } }
+  .editor-input { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:9px 12px; color:var(--text);
+                  font-family:Inter,sans-serif; font-size:13px; outline:none; min-width:0; }
+  .editor-input:focus { border-color:var(--accent); }
+  .av-item { display:flex; align-items:center; gap:10px; padding:9px 4px; border-bottom:1px solid var(--border); }
+  .av-item .av-selo { margin-right:0; cursor:default; }
+  .av-item.av-novo { animation:avPisca 1.8s ease-out; }
+  @keyframes avPisca { from { background:rgba(245,185,66,.22); } to { background:transparent; } }
   /* ══ RETORNOS SEM O.S. ══ */
   #tab-retornos th { cursor:default; }
   #tab-retornos th:hover { color:var(--text2); }
@@ -1269,13 +1280,14 @@
   <!-- ▸ TAB EDITOR (somente João) -->
   <div id="tab-editor" class="tab-content" style="flex-direction:column;overflow-y:auto;padding-bottom:32px">
     <div class="page-title" style="flex-shrink:0">Editor de Listas</div>
-    <div class="page-sub" style="flex-shrink:0">Inclua ou remova as opções de Status e Diagnóstico usadas nas O.S. · acesso exclusivo do João</div>
+    <div class="page-sub" style="flex-shrink:0">Inclua ou remova as opções de Status e Diagnóstico usadas nas O.S. e as fazendas de alto valor (★) · acesso exclusivo do João</div>
 
     <div id="editorBanner" style="display:none;background:rgba(243,156,18,.12);border:1px solid rgba(243,156,18,.4);color:#f39c12;border-radius:10px;padding:12px 16px;font-size:13px;margin-bottom:16px;flex-shrink:0">
       ⚠️ As listas ainda não foram gravadas no banco — o site está usando os valores padrão. Rode o SQL de configuração no Supabase para liberar a edição.
     </div>
 
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+    <div class="editor-grid">
+     <div class="editor-col">
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px">
         <div class="dash-card-title">🏷️ Status</div>
         <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
@@ -1291,6 +1303,20 @@
         <div id="editorListaStatus"></div>
         <div id="editorForaStatus"></div>
       </div>
+
+      <div id="editorCardAV" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px">
+        <div class="dash-card-title"><span style="color:var(--gold);margin-right:6px">★</span>Fazendas de alto valor<span id="editorAVQtd" style="margin-left:10px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text3)"></span></div>
+        <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+          <input id="editorNovoAVCod" class="editor-input" type="text" inputmode="numeric" maxlength="100" autocomplete="off" placeholder="Código" style="width:92px" onkeydown="if(event.key==='Enter')adicionarAltoValor()">
+          <input id="editorNovoAVNome" class="editor-input" type="text" maxlength="80" autocomplete="off" placeholder="Nome (opcional)" style="flex:1;min-width:140px" onkeydown="if(event.key==='Enter')adicionarAltoValor()">
+          <button class="btn btn-primary" style="padding:8px 14px;font-size:12px" onclick="adicionarAltoValor()">+ Adicionar</button>
+        </div>
+        <input id="editorBuscaAV" class="editor-input" type="text" autocomplete="off" placeholder="Buscar por código ou nome..." style="width:100%;box-sizing:border-box;margin-bottom:4px" oninput="desenharAltoValorEditor()">
+        <div id="editorAVAviso"></div>
+        <div id="editorListaAV" style="max-height:440px;overflow-y:auto"></div>
+        <div style="font-size:11px;color:var(--text3);margin-top:10px">Tirar uma fazenda só remove o ★ — as O.S. e pré-OS dela não mudam. Para mudar o nome, adicione o mesmo código com o novo nome.</div>
+      </div>
+     </div>
 
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px">
         <div class="dash-card-title">🔧 Diagnóstico</div>
@@ -1529,7 +1555,7 @@ async function doLogin() {
 async function doLogout() {
   await sb.auth.signOut();
   records = [];
-  altoValor = new Map();
+  altoValor = new Map(); altoValorOk = false;
   showLogin();
 }
 
@@ -1544,6 +1570,7 @@ document.getElementById('loginPass')?.addEventListener('keydown', e => {
 // A lista fica no Supabase (tabela fazendas_alto_valor: código da fazenda + nome). As fazendas dela ganham o selo ★
 // nas abas Registros, Pré-OS e Retornos sem O.S. e o filtro "★ Alto valor". Sem a tabela ou sem rede, nada é marcado.
 let altoValor = new Map();                      // código da fazenda → nome ('' quando não há)
+let altoValorOk = false;                        // a lista foi lida do banco? (sem isso o Editor não deixa alterar)
 const ehAltoValor = cod => !!cod && altoValor.has(String(cod).trim());
 // código da fazenda de uma pré-OS (fazenda_cod; se faltar, o número que abre o nome: "1594 - Fazenda Neri")
 const codFazendaPreos = p => String(p.fazenda_cod || ((p.fazenda || '').match(/^\s*(\d+)/) || [])[1] || '').trim();
@@ -1557,18 +1584,107 @@ async function carregarAltoValor() {
     const { data, error } = await sb.from('fazendas_alto_valor').select('cod,nome').limit(5000);
     if (error) throw error;
     altoValor = new Map((data || []).map(r => [String(r.cod).trim(), r.nome || '']));
+    altoValorOk = true;
     return true;
-  } catch (e) { console.warn('Lista de fazendas de alto valor indisponível:', e); return false; }
+  } catch (e) { altoValorOk = false; console.warn('Lista de fazendas de alto valor indisponível:', e); return false; }
 }
-// releitura periódica: se a lista mudou no banco, redesenha as três abas sem mexer na posição da lista
+// redesenha o que mostra o ★ (Registros, Pré-OS, Retornos) e o cartão do Editor, sem mexer na posição da lista
+function redesenharAltoValor() {
+  if (records.length) renderTable({ manterPosicao: true });
+  preosAtualizarFiltros();
+  if (preos.length) renderPreOS();
+  if (retornosCarregado) renderRetornos();
+  desenharAltoValorEditor();
+}
+// releitura periódica: se a lista mudou no banco, redesenha
 async function atualizarAltoValor() {
   const assinatura = () => [...altoValor].map(([c, n]) => c + ':' + n).sort().join('|');
   const antes = assinatura();
   if (!(await carregarAltoValor()) || assinatura() === antes) return;
-  if (records.length) renderTable({ manterPosicao: true });
-  preosAtualizarFiltros();
-  if (activeTab === 'preos') renderPreOS();
-  if (activeTab === 'retornos') renderRetornos();
+  redesenharAltoValor();
+}
+
+// ── edição da lista (aba Editor, só o João; o banco também só aceita a escrita dele) ──
+// nome da fazenda a partir das pré-OS já carregadas ("1594 - Fazenda Neri" → "Fazenda Neri")
+function nomeAltoValorNaPreOS(cod) {
+  const p = [...preos, ...retornos].find(x => codFazendaPreos(x) === cod);
+  return p ? String(p.fazenda || '').replace(/^\s*\d+\s*[-–—:]?\s*/, '').trim().slice(0, 80) : '';
+}
+function mensagemErroAltoValor(error) {
+  const c = error?.code;
+  if (c === '42501') return 'Sem permissão no banco: só o João pode editar essa lista. Recarregue a página e entre de novo.';
+  if (c === '42P01') return 'A tabela fazendas_alto_valor não existe no banco.';
+  if (c === '23505') return 'Essa fazenda já está na lista.';
+  if (c === '23514') return 'Código inválido: use só números.';
+  return 'Erro: ' + (error?.message || 'falha ao salvar');
+}
+
+function desenharAltoValorEditor(destacar) {
+  const lista = document.getElementById('editorListaAV');
+  if (!lista) return;
+  const q = preosSemAcento(document.getElementById('editorBuscaAV').value);
+  const uso = {};
+  records.forEach(r => { const k = String(r.fazenda || '').trim(); if (k) uso[k] = (uso[k] || 0) + 1; });
+  const todas = [...altoValor].map(([cod, nome]) => ({ cod, nome })).filter(f => /^\d+$/.test(f.cod)).sort((a, b) => Number(a.cod) - Number(b.cod));
+  const itens = q ? todas.filter(f => f.cod.includes(q) || preosSemAcento(f.nome).includes(q)) : todas;
+  document.getElementById('editorAVQtd').textContent = q ? `${itens.length} de ${todas.length}` : String(todas.length);
+  document.getElementById('editorAVAviso').innerHTML = altoValorOk ? ''
+    : `<div style="background:rgba(243,156,18,.12);border:1px solid rgba(243,156,18,.4);color:#f39c12;border-radius:8px;padding:8px 12px;font-size:12px;margin:6px 0">⚠️ Não consegui ler a lista no banco agora — recarregue a página para editar.</div>`;
+  lista.innerHTML = itens.length ? itens.map(f => `<div class="av-item" data-cod="${f.cod}">
+      <span class="av-selo">★</span>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text2);min-width:48px">${f.cod}</span>
+      <div title="${escHtml(f.nome)}" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:${f.nome ? 'var(--text)' : 'var(--text3)'}">${f.nome ? escHtml(f.nome) : 'sem nome'}</div>
+      <div style="font-size:11px;color:var(--text3);white-space:nowrap">${uso[f.cod] || 0} O.S.</div>
+      <button class="btn btn-danger" style="padding:3px 9px;font-size:11px" ${altoValorOk ? '' : 'disabled'} onclick="removerAltoValor('${f.cod}')">✕ Remover</button>
+    </div>`).join('')
+    : `<div style="padding:14px 4px;font-size:12px;color:var(--text3)">${todas.length ? 'Nenhuma fazenda encontrada.' : 'Nenhuma fazenda na lista.'}</div>`;
+  if (destacar) {
+    const el = lista.querySelector(`.av-item[data-cod="${destacar}"]`);
+    if (el) { el.scrollIntoView({ block: 'nearest' }); el.classList.add('av-novo'); }
+  }
+}
+
+async function adicionarAltoValor() {
+  if (!isJoao()) return;
+  if (!altoValorOk) { notify('A lista não carregou — recarregue a página e tente de novo.', 'error'); return; }
+  const campoCod = document.getElementById('editorNovoAVCod'), campoNome = document.getElementById('editorNovoAVNome');
+  // aceita colar "245 Real Agroindustrial" no campo do código
+  const m = String(campoCod.value).trim().match(/^(\d+)\s*(?:[-–—:]\s*)?([\s\S]*)$/);
+  const cod = m ? m[1].replace(/^0+(?=\d)/, '') : '';
+  if (!cod || Number(cod) === 0) { notify('Informe o código da fazenda (só números).', 'error'); return; }
+  if (cod.length > 8) { notify('Código muito longo.', 'error'); return; }
+  const norm = t => String(t || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+  const atual = altoValor.get(cod);                       // undefined = ainda não está na lista
+  const existe = atual !== undefined;
+  let nome = norm(campoNome.value) || norm(m[2]);
+  if (!nome && (!existe || !atual)) nome = norm(nomeAltoValorNaPreOS(cod));
+  if (existe && (!nome || nome === atual)) { notify(`A fazenda ${cod} já está na lista.`, 'error'); return; }
+  const q = sb.from('fazendas_alto_valor');
+  const { data, error } = existe
+    ? await q.update({ nome }).eq('cod', cod).select()
+    : await q.insert({ cod, nome: nome || null, criado_por: currentUser?.email || null }).select();
+  if (error) { notify(mensagemErroAltoValor(error), 'error'); return; }
+  if (!data || !data.length) { notify('Sem permissão no banco: apenas o João pode editar essa lista.', 'error'); return; }
+  altoValor.set(cod, nome);
+  campoCod.value = ''; campoNome.value = '';
+  document.getElementById('editorBuscaAV').value = '';
+  redesenharAltoValor();
+  desenharAltoValorEditor(cod);
+  campoCod.focus();
+  notify(existe ? `Fazenda ${cod} atualizada.` : `Fazenda ${cod}${nome ? ' – ' + nome : ''} adicionada ao alto valor.`, 'success');
+}
+
+async function removerAltoValor(cod) {
+  if (!isJoao() || !altoValorOk || !altoValor.has(cod)) return;
+  const nome = altoValor.get(cod);
+  const rotulo = `${cod}${nome ? ' – ' + nome : ''}`;
+  if (!confirm(`Tirar a fazenda ${rotulo} do alto valor?\n\nSó o ★ some (em Registros, Pré-OS e Retornos) — as O.S. e pré-OS dela não mudam.`)) return;
+  const { data, error } = await sb.from('fazendas_alto_valor').delete().eq('cod', cod).select();
+  if (error) { notify(mensagemErroAltoValor(error), 'error'); return; }
+  if (!data || !data.length) { notify('Sem permissão no banco: apenas o João pode remover fazendas.', 'error'); return; }
+  altoValor.delete(cod);
+  redesenharAltoValor();
+  notify(`Fazenda ${rotulo} removida do alto valor.`, 'success');
 }
 setInterval(() => { if (currentUser && !document.hidden) atualizarAltoValor(); }, 10 * 60 * 1000);
 
@@ -2971,6 +3087,8 @@ function renderEditor() {
   if (banner) banner.style.display = LISTAS._origem === 'banco' ? 'none' : 'block';
   desenharListaEditor('status');
   desenharListaEditor('diagnostico');
+  desenharAltoValorEditor();
+  if (!altoValorOk) carregarAltoValor().then(ok => { if (ok) redesenharAltoValor(); });   // tenta de novo ao abrir o Editor
 }
 
 function desenharListaEditor(tipo) {
