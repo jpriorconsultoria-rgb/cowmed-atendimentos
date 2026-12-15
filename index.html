@@ -233,6 +233,28 @@
   .filter-select:focus { border-color:var(--accent); }
   .filter-select option { background:var(--surface2); }
 
+  /* ══ FILTRO COM VÁRIAS ESCOLHAS (estados da Pré-OS) ══ */
+  .ms-filtro { position:relative; }
+  .ms-botao { display:inline-flex; align-items:center; gap:8px; text-align:left; white-space:nowrap; }
+  .ms-botao::after { content:''; width:6px; height:6px; margin:-3px 2px 0 2px; border-right:2px solid var(--text2); border-bottom:2px solid var(--text2); transform:rotate(45deg); flex-shrink:0; }
+  .ms-botao:focus-visible, .ms-botao[aria-expanded="true"], .ms-botao.ativo { border-color:var(--accent); }
+  .ms-painel { position:absolute; top:calc(100% + 6px); left:0; z-index:60; width:max-content; min-width:240px; max-width:min(330px, calc(100vw - 24px));
+               background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius); box-shadow:0 12px 32px rgba(0,0,0,.55); padding:6px; }
+  .ms-painel.acima { top:auto; bottom:calc(100% + 6px); }
+  .ms-painel[hidden] { display:none; }
+  .ms-lista { max-height:min(320px, 50vh); overflow-y:auto; overscroll-behavior:contain; }
+  .ms-op { display:flex; align-items:center; gap:9px; padding:7px 8px; border-radius:7px; cursor:pointer; font-size:13px; color:var(--text); user-select:none; }
+  .ms-op:hover { background:rgba(47,214,122,.09); }
+  .ms-op input { accent-color:var(--accent); width:15px; height:15px; margin:0; flex-shrink:0; cursor:pointer; }
+  .ms-uf { font-weight:700; min-width:26px; }
+  .ms-nome { flex:1; min-width:0; color:var(--text2); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ms-n { color:var(--text2); font-size:12px; font-variant-numeric:tabular-nums; }
+  .ms-op.zero .ms-uf, .ms-op.zero .ms-n { color:var(--text3); }
+  .ms-vazio { padding:10px 8px; color:var(--text3); font-size:12px; }
+  .ms-rodape { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:4px; padding:7px 8px 3px; border-top:1px solid var(--border); font-size:12px; color:var(--text3); }
+  .ms-limpar { background:none; border:none; padding:2px 0; color:var(--accent); font-family:'Inter',sans-serif; font-size:12px; font-weight:600; cursor:pointer; }
+  .ms-limpar:disabled { color:var(--text3); cursor:default; }
+
   /* ══ FILTRO DE DATA (aba Registros) ══ */
   .date-filter {
     display:flex; align-items:center; gap:6px; flex-wrap:wrap;
@@ -861,7 +883,13 @@
         <option value="">Todas</option>
       </select>
       <select class="filter-select" id="preosFiltroContrato" onchange="renderPreOS()"><option value="">Todos os contratos</option></select>
-      <select class="filter-select" id="preosFiltroUF" onchange="renderPreOS()"><option value="">Todos os estados</option></select>
+      <div class="ms-filtro" id="preosFiltroUF">
+        <button type="button" class="filter-select ms-botao" id="preosUFBotao" aria-expanded="false" aria-controls="preosUFPainel" title="Estados (dá para marcar vários)" onclick="preosUFAbrir()"><span id="preosUFRotulo">Todos os estados</span></button>
+        <div class="ms-painel" id="preosUFPainel" role="group" aria-label="Estados" hidden>
+          <div class="ms-lista" id="preosUFLista"></div>
+          <div class="ms-rodape"><span id="preosUFResumo">Mostrando todos</span><button type="button" class="ms-limpar" id="preosUFLimpar" onclick="preosUFLimpar()" disabled>Limpar</button></div>
+        </div>
+      </div>
       <select class="filter-select" id="preosFiltroAV" onchange="renderPreOS()" title="Fazendas de alto valor (★)">
         <option value="">Todas as fazendas</option>
         <option value="alto">★ Alto valor</option>
@@ -3331,10 +3359,8 @@ const preosOrdenar = arr => [...new Set(arr.filter(Boolean))].sort((a, b) => a.l
 
 function preosAtualizarFiltros() {
   const ctSel = document.getElementById('preosFiltroContrato');
-  const ufSel = document.getElementById('preosFiltroUF');
-  if (!ctSel || !ufSel) return;
+  if (!ctSel) return;
   preosReabastecer(ctSel, 'Todos os contratos', preosOrdenar(preos.map(p => p.status_contratual)));
-  preosReabastecer(ufSel, 'Todos os estados', preosOrdenar(preos.map(preosUF)));
   const cont = { ativas: 0, em_analise: 0, vencidas: 0, atendimento: 0, descartada: 0, todas: 0, alto: 0 };
   preos.forEach(p => {
     const d = preosDerivar(p);
@@ -3403,19 +3429,96 @@ function preosAcoes(p, d) {
   return principal + ` <button class="btn btn-secondary btn-mini" title="Descartar esta pré-OS" onclick="preosDescartar(${p.id})">✕</button>`;
 }
 
-function renderPreOS() {
-  const corpo = document.getElementById('preosBody');
-  if (!corpo) return;
+// ── filtro de estados (dá para marcar vários) ────────────────────────────────
+// Nenhum marcado = todos os estados. O menu mostra só os estados que têm pré-OS na lista, com a quantidade de cada um.
+// A conta usa a lista já filtrada por busca, situação, contrato e alto valor (o próprio filtro de estado não entra,
+// para o menu não encolher a cada marcação). Estado marcado continua no menu mesmo com 0, para dar para desmarcar.
+let preosUFSel = new Set();
+let preosUFAssin = '';          // "retrato" do menu montado (estados, quantidades e nomes): só refaz o menu quando muda
+
+// pré-OS que passam por todos os filtros, menos o de estado
+function preosLinhasSemUF() {
   const q = preosSemAcento(document.getElementById('preosBusca').value);
   const fsit = document.getElementById('preosFiltroSit').value;
   const fct = document.getElementById('preosFiltroContrato').value;
-  const fuf = document.getElementById('preosFiltroUF').value;
   const fav = document.getElementById('preosFiltroAV').value;
-  const linhas = preos.map(p => ({ p, d: preosDerivar(p) })).filter(({ p, d }) =>
-    preosNaLista(d) && preosPassaSit(fsit, d) && (!fct || p.status_contratual === fct) && (!fuf || preosUF(p) === fuf) &&
+  return preos.map(p => ({ p, d: preosDerivar(p) })).filter(({ p, d }) =>
+    preosNaLista(d) && preosPassaSit(fsit, d) && (!fct || p.status_contratual === fct) &&
     (!fav || ehAltoValor(codFazendaPreos(p))) &&
-    (!q || [p.fazenda, p.cowmed_id, p.localidade, preosEstadoNome(p), p.topologia].some(v => preosSemAcento(v).includes(q)))
-  ).sort((a, b) => new Date(b.p.ultima_conexao) - new Date(a.p.ultima_conexao) || String(a.p.cowmed_id).localeCompare(String(b.p.cowmed_id)));
+    (!q || [p.fazenda, p.cowmed_id, p.localidade, preosEstadoNome(p), p.topologia].some(v => preosSemAcento(v).includes(q))));
+}
+// nome ao lado da sigla: estado do Brasil por extenso; fora do Brasil, o país
+function preosUFNomeCurto(p) {
+  const pais = preosPais(p);
+  return (!pais || preosSemAcento(pais) === 'brasil') ? (PREOS_UF_NOME[preosUF(p)] || '') : pais;
+}
+function preosUFAtualizar(base) {
+  const lista = document.getElementById('preosUFLista');
+  if (!lista) return;
+  const cont = new Map(), nomes = new Map();
+  base.forEach(({ p }) => {
+    const uf = preosUF(p);
+    if (!uf) return;
+    cont.set(uf, (cont.get(uf) || 0) + 1);
+    if (!nomes.has(uf)) nomes.set(uf, preosUFNomeCurto(p));
+  });
+  preosUFSel.forEach(uf => { if (!cont.has(uf)) { cont.set(uf, 0); nomes.set(uf, PREOS_UF_NOME[uf] || ''); } });
+  const ufs = [...cont.keys()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const retrato = ufs.map(uf => `${uf}:${cont.get(uf)}:${nomes.get(uf)}`).join('|');
+  if (retrato !== preosUFAssin) {
+    preosUFAssin = retrato;
+    const tinhaFoco = lista.contains(document.activeElement);
+    lista.innerHTML = ufs.length
+      ? ufs.map(uf => `<label class="ms-op${cont.get(uf) ? '' : ' zero'}"><input type="checkbox" value="${escHtml(uf)}" onchange="preosUFMarcar(this)"><span class="ms-uf">${escHtml(uf)}</span><span class="ms-nome">${escHtml(nomes.get(uf))}</span><span class="ms-n">${cont.get(uf)}</span></label>`).join('')
+      : '<div class="ms-vazio">Nenhum estado na lista</div>';
+    // quem usa o teclado não perde o lugar quando a linha em que estava some do menu
+    if (tinhaFoco) (lista.querySelector('input') || document.getElementById('preosUFBotao')).focus();
+  }
+  lista.querySelectorAll('input').forEach(i => { i.checked = preosUFSel.has(i.value); });
+  const sel = [...preosUFSel].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  document.getElementById('preosUFRotulo').textContent = !sel.length ? 'Todos os estados' : sel.length <= 3 ? sel.join(', ') : `${sel.length} estados`;
+  document.getElementById('preosUFBotao').classList.toggle('ativo', sel.length > 0);
+  document.getElementById('preosUFBotao').title = sel.length ? 'Estados marcados: ' + sel.join(', ') : 'Estados (dá para marcar vários)';
+  document.getElementById('preosUFResumo').textContent = !sel.length ? 'Mostrando todos' : `${sel.length} marcado${sel.length > 1 ? 's' : ''}`;
+  document.getElementById('preosUFLimpar').disabled = !sel.length;
+}
+function preosUFMarcar(chk) {
+  if (chk.checked) preosUFSel.add(chk.value); else preosUFSel.delete(chk.value);
+  renderPreOS();
+}
+function preosUFLimpar() { preosUFSel.clear(); renderPreOS(); }
+function preosUFFechar() {
+  const painel = document.getElementById('preosUFPainel');
+  if (!painel || painel.hidden) return;
+  painel.hidden = true;
+  document.getElementById('preosUFBotao').setAttribute('aria-expanded', 'false');
+}
+function preosUFAbrir() {
+  const painel = document.getElementById('preosUFPainel'), botao = document.getElementById('preosUFBotao');
+  if (!painel.hidden) { preosUFFechar(); return; }
+  painel.hidden = false;
+  botao.setAttribute('aria-expanded', 'true');
+  // tem que caber na tela (celular): empurra o menu para dentro pela direita/esquerda e, se não cabe embaixo
+  // e há mais espaço em cima, abre para cima
+  painel.classList.remove('acima');
+  painel.style.left = '0px';
+  const larg = document.documentElement.clientWidth, b = botao.getBoundingClientRect(), pw = painel.offsetWidth;
+  painel.style.left = (Math.max(8, Math.min(b.left, larg - 8 - pw)) - b.left) + 'px';
+  if (painel.getBoundingClientRect().bottom > innerHeight - 8 && b.top > innerHeight - b.bottom) painel.classList.add('acima');
+}
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#preosFiltroUF')) preosUFFechar(); });
+document.addEventListener('keydown', e => {
+  const painel = document.getElementById('preosUFPainel');
+  if (e.key === 'Escape' && painel && !painel.hidden) { preosUFFechar(); document.getElementById('preosUFBotao').focus(); }
+});
+
+function renderPreOS() {
+  const corpo = document.getElementById('preosBody');
+  if (!corpo) return;
+  const base = preosLinhasSemUF();
+  preosUFAtualizar(base);
+  const linhas = base.filter(({ p }) => !preosUFSel.size || preosUFSel.has(preosUF(p)))
+    .sort((a, b) => new Date(b.p.ultima_conexao) - new Date(a.p.ultima_conexao) || String(a.p.cowmed_id).localeCompare(String(b.p.cowmed_id)));
   corpo.innerHTML = linhas.map(({ p, d }) => `<tr class="${[preosAtiva(d) ? '' : 'preos-apagada', ehAltoValor(codFazendaPreos(p)) ? 'av-linha' : ''].filter(Boolean).join(' ')}">
       <td title="${escHtml(p.fazenda)}">${seloAltoValor(codFazendaPreos(p))}${escHtml(p.fazenda)}</td>
       <td title="${escHtml(p.localidade || '')}">${escHtml(p.localidade || '—')}</td>
