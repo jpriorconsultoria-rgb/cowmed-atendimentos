@@ -869,7 +869,7 @@
     <div class="page-sub">Dispositivos C-Com desconectados na Cowmed · lidos a cada hora · cada pré-OS fica 24 h em análise e sai da lista se o dispositivo voltar a conectar ou se abrirem O.S. para ele</div>
 
     <div class="toolbar">
-      <button class="btn btn-secondary" onclick="carregarPreOS()">↻ Atualizar</button>
+      <button class="btn btn-secondary" onclick="atualizarPreOSeOS(this, carregarPreOS, () => preos)">↻ Atualizar</button>
       <div class="search-box">
         <span style="color:var(--text3);font-size:15px">⌕</span>
         <input type="text" id="preosBusca" placeholder="Buscar por fazenda, ID, local..." oninput="renderPreOS()">
@@ -934,7 +934,7 @@
     <div class="page-sub">Pré-OS cujo dispositivo voltou a conectar sozinho, sem nenhuma O.S. aberta durante a queda · registro das que se resolveram sem intervenção</div>
 
     <div class="toolbar">
-      <button class="btn btn-secondary" onclick="carregarRetornos()">↻ Atualizar</button>
+      <button class="btn btn-secondary" onclick="atualizarPreOSeOS(this, carregarRetornos, () => retornos)">↻ Atualizar</button>
       <div class="search-box">
         <span style="color:var(--text3);font-size:15px">⌕</span>
         <input type="text" id="retBusca" placeholder="Buscar por fazenda, ID, local..." oninput="renderRetornos()">
@@ -3347,6 +3347,29 @@ function preosAposRegistros() {
   preosAtualizarBadge();
   if (activeTab === 'preos') renderPreOS();
   if (activeTab === 'retornos') renderRetornos();
+}
+
+// Botão "↻ Atualizar" das abas Pré-OS e Retornos sem O.S.: recarrega as pré-OS E a lista de O.S.
+// (a situação de cada pré-OS — "Abrir O.S.", "em trabalho", saiu da lista — depende das O.S. cadastradas;
+// sem isso, uma O.S. aberta por outra pessoa só aparecia depois de recarregar a página).
+// A leitura da Cowmed em si continua automática, de hora em hora.
+let preosAtualizando = false;
+async function atualizarPreOSeOS(btn, carregar, lista) {
+  if (preosAtualizando) return;                       // ignora cliques repetidos enquanto carrega
+  preosAtualizando = true;
+  const rotulo = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '↻ Atualizando…'; }
+  const osAntes = records, listaAntes = lista();
+  try {
+    await Promise.all([loadRecords({ manterPosicao: true }), carregar()]);
+    if (records !== osAntes && lista() !== listaAntes) notify('Lista atualizada.');   // se algo falhou, fica o aviso de erro
+  } catch (e) {
+    console.error('Erro ao atualizar:', e);
+    notify('Erro ao atualizar: ' + (e.message || e), 'error');
+  } finally {
+    preosAtualizando = false;
+    if (btn) { btn.disabled = false; btn.textContent = rotulo; }
+  }
 }
 
 // preenche uma lista de seleção ("Todos os ...") mantendo a escolha atual quando ela ainda existe
