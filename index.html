@@ -197,6 +197,7 @@
 
   /* ══ TOOLBAR ══ */
   .toolbar { display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap; align-items:center; flex-shrink:0; }
+  .btn-filtros { display:none; }   /* só no celular: ver o bloco MOBILE */
 
   .search-box {
     display: flex;
@@ -364,13 +365,12 @@
   #tab-preos th { cursor:default; }
   #tab-preos th:hover { color:var(--text2); }
   #tab-preos table th:nth-child(2), #tab-preos table td:nth-child(2) { width:200px; }  /* Local (único lugar com a UF) */
-  #tab-preos table th:nth-child(3), #tab-preos table td:nth-child(3) { width:92px; }   /* Contrato */
-  #tab-preos table th:nth-child(4), #tab-preos table td:nth-child(4) { width:62px; }   /* ID */
-  #tab-preos table th:nth-child(5), #tab-preos table td:nth-child(5) { width:92px; }   /* Topologia */
-  #tab-preos table th:nth-child(6), #tab-preos table td:nth-child(6) { width:130px; }  /* Última conexão */
-  #tab-preos table th:nth-child(7), #tab-preos table td:nth-child(7) { width:150px; }  /* Sem conectar (+ nota da análise de 24 h) */
-  #tab-preos table th:nth-child(8), #tab-preos table td:nth-child(8) { width:160px; }  /* O.S. */
-  #tab-preos table th:nth-child(9), #tab-preos table td:nth-child(9) { width:142px; }  /* Ações */
+  #tab-preos table th:nth-child(3), #tab-preos table td:nth-child(3) { width:62px; }   /* ID */
+  #tab-preos table th:nth-child(4), #tab-preos table td:nth-child(4) { width:92px; }   /* Topologia */
+  #tab-preos table th:nth-child(5), #tab-preos table td:nth-child(5) { width:130px; }  /* Última conexão */
+  #tab-preos table th:nth-child(6), #tab-preos table td:nth-child(6) { width:150px; }  /* Sem conectar (+ nota da análise de 24 h) */
+  #tab-preos table th:nth-child(7), #tab-preos table td:nth-child(7) { width:160px; }  /* O.S. */
+  #tab-preos table th:nth-child(8), #tab-preos table td:nth-child(8) { width:142px; }  /* Ações */
   #tab-preos .preos-apagada td:not(.actions-cell) { opacity:.62; }
   .preos-analise { display:block; margin-top:1px; font-size:11px; line-height:1.25; color:var(--text3); }
   .preos-analise.concluida { color:var(--warning); font-weight:600; }
@@ -405,7 +405,7 @@
   #tab-retornos table th:nth-child(8), #tab-retornos table td:nth-child(8) { width:110px; }  /* Ficou fora */
   #tab-retornos table th:nth-child(9), #tab-retornos table td:nth-child(9) { width:150px; }  /* Análise de 24 h */
   @media (max-width:1100px) {
-    #tab-preos table { min-width:1290px; }
+    #tab-preos table { min-width:1198px; }
     #tab-preos .table-scroll { overflow-x:auto; }
     #tab-retornos table { min-width:1230px; }
     #tab-retornos .table-scroll { overflow-x:auto; }
@@ -604,101 +604,195 @@
     .logo-module { display:none; }
   }
 
-  /* ══ MOBILE (até 768px) ══ */
+  /* ══ MOBILE (até 768px) ══
+     Celular: cabeçalho em 2 linhas, filtros recolhidos atrás do botão "Filtros" e as listas (Registros, Pré-OS e
+     Retornos) viram cartões — tudo na largura da tela, sem rolar para o lado. As linhas continuam sendo <tr>/<td>
+     (o HTML é o mesmo do computador); aqui só mudam a posição e o tamanho de cada célula. */
   @media (max-width:768px) {
-    /* Header mobile */
     html, body { overflow:hidden; }
+    body { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+    button, select, .tab-btn, input[type="date"] { touch-action:manipulation; }   /* toque rápido, sem esperar nem dar zoom no duplo toque */
+
+    /* campos com letra de 16px: com menos que isso o iPhone dá zoom na tela ao tocar no campo */
+    .search-box input, .filter-select, .ms-botao, .field input, .field select, .field textarea, .editor-input,
+    .date-field input[type="date"], #loginEmail, #loginPass, #tab-editor input, #tab-editor select,
+    [id^="modal"] input, [id^="modal"] select, [id^="modal"] textarea { font-size:16px !important; }
+
+    /* ── Cabeçalho: logo + usuário na 1ª linha, abas (que rolam para o lado) na 2ª ── */
     header {
-      padding:0 12px;
-      height:auto;
-      flex-direction:column;
-      align-items:stretch;
-      padding:8px 12px;
-      gap:8px;
+      display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"logo user" "nav nav";
+      align-items:center; gap:6px 10px; height:auto; padding:8px 12px;
     }
-    .logo { justify-content:center; }
-    .logo-divider, .logo-module { display:none; }
-    .header-right {
-      flex-direction:column;
-      gap:8px;
-      align-items:stretch;
-    }
-    .header-stats { display:none; }
-    .tab-nav {
-      overflow-x:auto;
-      -webkit-overflow-scrolling:touch;
-      scrollbar-width:none;
-      justify-content:flex-start;
-      gap:2px;
-    }
+    .header-right { display:contents; }
+    .logo { grid-area:logo; justify-content:flex-start; min-width:0; }
+    .logo-img { height:26px; }
+    .logo-divider, .logo-module, .header-stats { display:none; }
+    .header-user { grid-area:user; border-left:0 !important; padding-left:0 !important; margin-left:0 !important; gap:8px !important; }
+    #userInfo { font-size:13px !important; }
+    #roleBadge { font-size:11px !important; }
+    .header-user button { padding:7px 12px !important; }
+    .tab-nav { grid-area:nav; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; gap:2px; padding:3px; }
     .tab-nav::-webkit-scrollbar { display:none; }
-    .tab-btn { padding:6px 10px; font-size:11px; white-space:nowrap; flex-shrink:0; }
+    .tab-btn { padding:8px 12px; font-size:12px; white-space:nowrap; flex-shrink:0; }
 
-    /* User info compacto */
-    #userInfo { font-size:12px; }
-    #roleBadge { font-size:10px; }
+    /* ── Área principal: ocupa o que sobra da altura da tela (o cabeçalho mede --cab-h) ── */
+    .main { padding:10px 12px 0; height:calc(100vh - var(--cab-h, 92px)); height:calc(100dvh - var(--cab-h, 92px)); }
+    .page-title { font-size:17px; margin-bottom:8px; }
+    .page-sub { font-size:12px; margin-bottom:10px; }
+    #tab-registros > .page-sub, #tab-preos > .page-sub, #tab-retornos > .page-sub { display:none; }
 
-    /* Main layout */
-    .main {
-      padding:10px 12px 0;
-      height:calc(100vh - 110px);
+    /* ── Barra de filtros: busca + botão "Filtros"; o resto abre/fecha ── */
+    .toolbar { gap:8px; margin-bottom:10px; }
+    .toolbar .btn { padding:9px 14px; font-size:13px; min-height:40px; justify-content:center; }
+    .toolbar > .btn:not(.btn-filtros):not(.btn-exportar) { order:1; }
+    .toolbar > .search-box { order:2; flex:1 1 0; min-width:0; max-width:none; }
+    .search-box input { padding:10px 0; }
+    #tab-historico .search-box { flex:1 1 0; min-width:0; max-width:none !important; }
+    .btn-filtros { display:inline-flex; order:3; position:relative; }
+    .btn-filtros .filtros-n { display:none; min-width:18px; padding:1px 6px; border-radius:10px; background:var(--accent); color:#0b1a12; font-size:11px; font-weight:700; line-height:1.4; text-align:center; }
+    .btn-filtros.ativo { border-color:var(--accent); color:var(--accent); }
+    .btn-filtros.ativo .filtros-n { display:inline-block; }
+    .btn-filtros[aria-expanded="true"] { border-color:var(--accent); }
+    .toolbar:not(.filtros-abertos) > .filter-select,
+    .toolbar:not(.filtros-abertos) > .ms-filtro,
+    .toolbar:not(.filtros-abertos) > .date-filter,
+    .toolbar:not(.filtros-abertos) > .btn-exportar { display:none; }
+    .toolbar.filtros-abertos > .filter-select, .toolbar.filtros-abertos > .ms-filtro { order:10; flex:1 1 100%; min-width:0; }
+    .toolbar.filtros-abertos > .filter-select, .toolbar.filtros-abertos > .ms-filtro .ms-botao { padding:10px 12px; min-height:42px; }
+    .toolbar.filtros-abertos > .ms-filtro .ms-botao { width:100%; justify-content:space-between; }
+    .toolbar.filtros-abertos > .date-filter { order:11; flex:1 1 100%; min-width:0; max-width:100%; gap:8px; padding:8px; }
+    .toolbar.filtros-abertos > .btn-exportar { order:12; flex:1 1 100%; }
+    .toolbar > .preos-sync { order:20; flex:1 1 100%; margin-left:0; white-space:normal; line-height:1.35; }
+    .df-tipo, .df-datas, .df-atalhos { flex:1 1 100%; min-width:0; }
+    .df-tipo .filter-select { flex:1; min-width:0; min-height:40px; }
+    .df-datas { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .date-field { min-width:0; flex-direction:column; align-items:stretch; gap:3px; }
+    .date-field input[type="date"] { width:100%; min-width:0; min-height:40px; }
+    .df-atalhos { flex-wrap:wrap; }
+    .df-atalhos .btn { flex:1 1 auto; min-width:0; justify-content:center; min-height:38px; padding:8px 8px; font-size:12px; }
+    /* seletor de estados: abre como uma folha na base da tela (em vez de um menu preso ao botão) */
+    .ms-painel { position:fixed !important; left:12px !important; right:12px !important; top:auto !important; bottom:12px !important;
+                 width:auto !important; min-width:0 !important; max-width:none !important; z-index:250; }
+    .ms-lista { max-height:min(360px, 55vh); max-height:min(360px, 55dvh); }
+    .ms-op { padding:11px 8px; font-size:15px; }
+    .ms-op input { width:20px; height:20px; }
+
+    /* ── Listas em cartões ── */
+    .table-wrap { border-radius:10px; }
+    .table-scroll, #tab-preos .table-scroll, #tab-retornos .table-scroll { overflow-x:hidden; -webkit-overflow-scrolling:touch; }
+    #tab-registros table, #tab-preos table, #tab-retornos table { display:block; width:100%; min-width:0 !important; }
+    #tab-registros tbody, #tab-preos tbody, #tab-retornos tbody { display:block; }
+    #tab-preos thead, #tab-retornos thead { display:none; }
+    #tab-registros tr[data-os], #tab-preos tr, #tab-retornos tr {
+      display:grid; column-gap:10px; row-gap:3px; padding:10px 12px; border-bottom:1px solid var(--border);
     }
-    .page-title { font-size:16px; margin-bottom:2px; }
-    .page-sub { font-size:11px; margin-bottom:10px; }
+    #tab-registros tr[data-os] td, #tab-preos td, #tab-retornos td { display:block; width:auto !important; min-width:0; padding:0; border:0; }
+    #tab-registros tr[data-os]:hover td, #tab-preos tr:hover td, #tab-retornos tr:hover td { background:transparent; }
+    #tab-registros tr.av-linha, #tab-preos tr.av-linha, #tab-retornos tr.av-linha { box-shadow:inset 3px 0 0 var(--gold); }
+    tr.av-linha > td:first-child { box-shadow:none; }
+    /* rótulos pequenos (vêm do data-label de cada célula) */
+    td[data-label]::before { content:attr(data-label); margin-right:5px; color:var(--text3); font-family:'Inter',sans-serif;
+                             font-size:10px; font-weight:600; letter-spacing:.4px; text-transform:uppercase; }
+    .btn-mini { padding:8px 14px; font-size:13px; min-height:36px; justify-content:center; }
 
-    /* Toolbar mobile */
-    .toolbar { gap:6px; flex-wrap:wrap; }
-    .toolbar .btn { padding:7px 12px; font-size:12px; }
-    .search-box { max-width:100%; flex:1; min-width:120px; }
-    .filter-select { font-size:12px; padding:7px 8px; }
-    .date-filter { flex:1 1 100%; gap:8px; }
-    .df-tipo, .df-datas, .df-atalhos { flex:1 1 100%; }
-    .df-tipo .filter-select { flex:1; }
-    .date-field { flex:1; }
-    .date-field input[type="date"] { flex:1; min-width:0; }
-    .df-atalhos .btn { flex:1; justify-content:center; padding:7px 6px; }
+    /* Registros: 5 linhas por cartão, em grade de 12 colunas (a altura de todos os cartões é igual — a lista
+       virtual depende disso) */
+    #tab-registros tr[data-os] { grid-template-columns:repeat(12, minmax(0,1fr)); column-gap:0; }
+    #tab-registros tr[data-os] td:nth-child(1)  { grid-column:1 / span 2;  grid-row:1; align-self:center; }                     /* O.S. */
+    #tab-registros tr[data-os] td:nth-child(4)  { grid-column:3 / span 7;  grid-row:1; align-self:center; }                     /* Status */
+    #tab-registros tr[data-os] td:nth-child(12) { grid-column:10 / span 3; grid-row:1; justify-self:end; display:flex; gap:6px; } /* Ações */
+    #tab-registros tr[data-os] td:nth-child(3)  { grid-column:1 / -1;      grid-row:2; font-size:13px; font-weight:600; color:var(--text); } /* Fazenda */
+    #tab-registros tr[data-os] td:nth-child(2)  { grid-column:1 / span 3;  grid-row:3; color:var(--text2); }                    /* Atendente */
+    #tab-registros tr[data-os] td:nth-child(5)  { grid-column:4 / span 5;  grid-row:3; color:var(--text2); }                    /* Dispositivo */
+    #tab-registros tr[data-os] td:nth-child(6)  { grid-column:9 / span 4;  grid-row:3; text-align:right; }                      /* ID */
+    #tab-registros tr[data-os] td:nth-child(7)  { grid-column:1 / span 4;  grid-row:4; color:var(--text2); font-size:11px; }    /* Abertura */
+    #tab-registros tr[data-os] td:nth-child(8)  { grid-column:5 / span 4;  grid-row:4; color:var(--text2); font-size:11px; }    /* Conclusão */
+    #tab-registros tr[data-os] td:nth-child(9)  { grid-column:9 / span 4;  grid-row:4; text-align:right; font-size:11px; }      /* Troca? */
+    #tab-registros tr[data-os] td:nth-child(10) { grid-column:1 / -1;      grid-row:5; max-width:none !important; color:var(--text2); } /* Diagnóstico */
+    #tab-registros tr[data-os] td:nth-child(11) { display:none; }                                                               /* Obs. (já escondida) */
+    #tab-registros td select { max-width:100%; padding:5px 10px !important; font-size:16px !important; min-height:34px; }
+    #tab-registros td .btn { min-height:36px; min-width:36px; padding:6px 8px !important; font-size:16px !important; justify-content:center; }
+    #tab-registros td .b-txt { display:none; }
+    /* o cabeçalho vira uma barrinha para ordenar (O.S., Atendente, Fazenda) */
+    #tab-registros thead { display:block; }
+    #tab-registros thead tr { display:flex; align-items:center; gap:6px; padding:7px 12px; }
+    #tab-registros thead tr::before { content:'Ordenar:'; color:var(--text3); font-size:11px; }
+    #tab-registros thead th { display:none; flex-shrink:0; width:auto !important; padding:5px 12px; border:1px solid var(--border); border-radius:14px; background:var(--surface); font-size:11px; }
+    #tab-registros thead th:nth-child(-n+3) { display:block; }
+    #tab-registros .vs-esp, #tab-registros .vs-esp td { display:block; }
+    #tab-registros .table-footer span:last-child { display:none; }
 
-    /* Tabela mobile - scroll horizontal suave */
-    .table-wrap { border-radius:8px; }
-    .table-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
-    table { font-size:11px; min-width:700px; }
-    th, td { padding:7px 8px; }
-    .os-num { font-size:12px; }
-    .badge { font-size:10px; padding:2px 7px; }
+    /* Pré-OS: Fazenda | ID · Local | Topologia · Última conexão | Sem conectar · O.S. | Ações */
+    #tab-preos tr { grid-template-columns:minmax(0,1fr) auto; }
+    #tab-preos td:nth-child(1) { grid-column:1; grid-row:1; font-size:13px; font-weight:600; color:var(--text); }
+    #tab-preos td:nth-child(3) { grid-column:2; grid-row:1; text-align:right; }
+    #tab-preos td:nth-child(2) { grid-column:1; grid-row:2; color:var(--text2); }
+    #tab-preos td:nth-child(4) { grid-column:2; grid-row:2; text-align:right; color:var(--text2); }
+    #tab-preos td:nth-child(5) { grid-column:1; grid-row:3; margin-top:4px; }
+    #tab-preos td:nth-child(6) { grid-column:2; grid-row:3; margin-top:4px; text-align:right; }
+    #tab-preos td:nth-child(5)::before, #tab-preos td:nth-child(6)::before { display:block; margin:0 0 1px; }
+    #tab-preos td:nth-child(7) { grid-column:1; grid-row:4; align-self:center; margin-top:4px; }
+    #tab-preos td:nth-child(8) { grid-column:2; grid-row:4; justify-self:end; display:flex; gap:6px; margin-top:4px; }
 
-    /* KPIs mobile */
+    /* Retornos: Fazenda | ID · Local | Topologia · Caiu em | Voltou em · Ficou fora | prazo · Contrato */
+    #tab-retornos tr { grid-template-columns:minmax(0,1fr) auto; }
+    #tab-retornos td:nth-child(1) { grid-column:1; grid-row:1; font-size:13px; font-weight:600; color:var(--text); }
+    #tab-retornos td:nth-child(4) { grid-column:2; grid-row:1; text-align:right; }
+    #tab-retornos td:nth-child(2) { grid-column:1; grid-row:2; color:var(--text2); }
+    #tab-retornos td:nth-child(5) { grid-column:2; grid-row:2; text-align:right; color:var(--text2); }
+    #tab-retornos td:nth-child(6) { grid-column:1; grid-row:3; margin-top:4px; }
+    #tab-retornos td:nth-child(7) { grid-column:2; grid-row:3; margin-top:4px; text-align:right; }
+    #tab-retornos td:nth-child(8) { grid-column:1; grid-row:4; margin-top:4px; }
+    #tab-retornos td:nth-child(9) { grid-column:2; grid-row:4; margin-top:4px; justify-self:end; align-self:end; }
+    #tab-retornos td:nth-child(3) { grid-column:1 / -1; grid-row:5; color:var(--text2); }
+    #tab-retornos td:nth-child(6)::before, #tab-retornos td:nth-child(7)::before, #tab-retornos td:nth-child(8)::before { display:block; margin:0 0 1px; }
+    .table-footer { padding:8px 12px; font-size:11px; gap:8px; }
+
+    /* ── Indicadores ── */
+    .dash-toolbar .btn { flex:1; justify-content:center; }
     .kpi-grid { grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:14px; }
     .kpi-value { font-size:22px; }
     .kpi-label { font-size:9px; }
     .kpi-sub { font-size:10px; }
     .kpi-card { padding:12px 12px; }
-
-    /* Dashboard mobile */
     .dash-grid, .dash-grid-3 { grid-template-columns:1fr; gap:12px; }
-    .dash-card { padding:14px; }
+    .dash-card { padding:14px; overflow-x:auto; }
     .dash-card-title { font-size:10px; margin-bottom:10px; }
     #tab-indicadores { padding-bottom:20px; }
-
-    /* Modal mobile */
-    .modal { margin:0; border-radius:12px 12px 0 0; max-height:90vh; }
-    .modal-overlay { align-items:flex-end; padding:0; }
-    .modal-body { grid-template-columns:1fr; gap:10px; padding:16px; }
-    .field-full { grid-column:1; }
-    .modal-header { padding:14px 16px 12px; }
-    .modal-footer { padding:12px 16px; }
-
-    /* Histórico fazenda mobile */
-    #fazendaKpis { grid-template-columns:repeat(2,1fr) !important; gap:8px; }
-
-    /* Estoque mobile */
-    #estoqueKpis { grid-template-columns:1fr !important; }
-    .grid2, [style*="grid-template-columns:1fr 1fr"] { 
-      display:flex !important; flex-direction:column; gap:12px;
-    }
-
-    /* Atendentes + barras */
     .bar-label { width:110px !important; }
     .att-table td, .att-table th { padding:6px 8px; font-size:11px; }
+
+    /* ── Janela de edição (O.S.): folha que sobe da base, com o rodapé sempre à vista ── */
+    .modal-overlay { align-items:flex-end; padding:0; }
+    .modal { max-width:none; max-height:92vh; max-height:92dvh; border-radius:16px 16px 0 0; border-bottom:0; display:flex; flex-direction:column; overflow:hidden; }
+    .modal-header { padding:14px 16px 12px; flex-shrink:0; }
+    .modal-close { font-size:22px; padding:8px 10px; }
+    .modal-body { grid-template-columns:1fr; gap:12px; padding:16px; flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+    .field-full { grid-column:1; }
+    .modal-footer { padding:12px 16px calc(12px + env(safe-area-inset-bottom)); flex-shrink:0; }
+    .modal-footer .btn { flex:1; justify-content:center; min-height:44px; }
+    .field input, .field select { min-height:42px; }
+
+    /* ── Aviso (toast) na base, na largura da tela ── */
+    .notification { left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); justify-content:center; text-align:center; }
+
+    /* ── Histórico da fazenda ── */
+    #fazendaHeader { flex-direction:column; align-items:stretch !important; gap:12px; padding:14px !important; }
+    #fazendaNome { font-size:18px !important; }
+    #fazendaKpis { grid-template-columns:repeat(2,1fr) !important; gap:8px; }
+
+    /* ── Estoque ── */
+    #estoqueKpis { grid-template-columns:1fr !important; }
+    #estoqueKpis > div, #tab-estoque div[style*="overflow:hidden"] { overflow-x:auto !important; }
+    #tab-estoque table, #tab-historico table, #mesModal table { table-layout:auto; }
+    #tab-estoque th, #tab-estoque td { white-space:normal; overflow:visible; text-overflow:clip; padding-left:8px !important; padding-right:8px !important; }
+    #estoqueKpis th { font-size:9px !important; padding-left:4px !important; padding-right:4px !important; }
+    #estoqueKpis td { padding-left:6px !important; padding-right:6px !important; }
+    #tab-historico table, #mesModal table { min-width:620px; }
+    #tab-historico th, #tab-historico td, #mesModal th, #mesModal td { white-space:nowrap; overflow:visible; text-overflow:clip; }
+    .grid2, [style*="grid-template-columns:1fr 1fr"] {
+      display:flex !important; flex-direction:column; gap:12px;
+    }
 
     /* Botão sair compacto */
     .btn-secondary[onclick="doLogout()"] { padding:5px 10px; font-size:11px; }
@@ -710,10 +804,17 @@
     header { padding:6px 10px; }
     .kpi-grid { grid-template-columns:repeat(2,1fr); gap:6px; }
     .kpi-value { font-size:20px; }
-    .tab-btn { padding:5px 8px; font-size:10px; }
-    .toolbar .btn { font-size:11px; padding:6px 10px; }
-    table { min-width:600px; }
     #fazendaKpis { grid-template-columns:repeat(2,1fr) !important; }
+  }
+  @media (max-width:380px) {
+    #roleBadge { display:none; }
+    .tab-btn { padding:8px 10px; }
+    #tab-registros thead tr { gap:5px; padding:7px 10px; }
+    #tab-registros thead tr::before { display:none; }
+    #tab-registros thead th { padding:5px 10px; font-size:10px; letter-spacing:.3px; }
+  }
+  @media (min-width:560px) and (max-width:768px) {
+    .toolbar.filtros-abertos > .filter-select, .toolbar.filtros-abertos > .ms-filtro { flex:1 1 calc(50% - 4px); }
   }
 </style>
 </head>
@@ -784,11 +885,12 @@
 
     <div class="toolbar">
       <button class="btn btn-primary"   onclick="openModal()">+ Nova O.S.</button>
-      <button class="btn btn-secondary" onclick="exportCSV()">⬇ Exportar CSV</button>
+      <button class="btn btn-secondary btn-exportar" onclick="exportCSV()">⬇ Exportar CSV</button>
       <div class="search-box">
         <span style="color:var(--text3);font-size:15px">⌕</span>
-        <input type="text" id="search" placeholder="Buscar por fazenda, atendente, diagnóstico..." oninput="renderTable()">
+        <input type="text" id="search" placeholder="Buscar por fazenda, atendente, diagnóstico..." data-ph-movel="Buscar…" oninput="renderTable()">
       </div>
+      <button type="button" class="btn btn-secondary btn-filtros" aria-expanded="false" onclick="filtrosAlternar(this)">⚙ Filtros<span class="filtros-n"></span></button>
       <select class="filter-select" id="filterStatus" onchange="renderTable()">
         <option value="">Todos os status</option>
         <option>Concluído</option>
@@ -872,8 +974,9 @@
       <button class="btn btn-secondary" onclick="atualizarPreOSeOS(this, carregarPreOS, () => preos)">↻ Atualizar</button>
       <div class="search-box">
         <span style="color:var(--text3);font-size:15px">⌕</span>
-        <input type="text" id="preosBusca" placeholder="Buscar por fazenda, ID, local..." oninput="renderPreOS()">
+        <input type="text" id="preosBusca" placeholder="Buscar por fazenda, ID, local..." data-ph-movel="Buscar…" oninput="renderPreOS()">
       </div>
+      <button type="button" class="btn btn-secondary btn-filtros" aria-expanded="false" onclick="filtrosAlternar(this)">⚙ Filtros<span class="filtros-n"></span></button>
       <select class="filter-select" id="preosFiltroSit" onchange="renderPreOS()" title="Situação da pré-OS">
         <option value="ativas">Desconectadas agora</option>
         <option value="em_analise">Dentro das 24 h</option>
@@ -905,7 +1008,6 @@
             <tr>
               <th>Fazenda</th>
               <th>Local</th>
-              <th>Contrato</th>
               <th>ID</th>
               <th>Topologia</th>
               <th>Última conexão</th>
@@ -937,8 +1039,9 @@
       <button class="btn btn-secondary" onclick="atualizarPreOSeOS(this, carregarRetornos, () => retornos)">↻ Atualizar</button>
       <div class="search-box">
         <span style="color:var(--text3);font-size:15px">⌕</span>
-        <input type="text" id="retBusca" placeholder="Buscar por fazenda, ID, local..." oninput="renderRetornos()">
+        <input type="text" id="retBusca" placeholder="Buscar por fazenda, ID, local..." data-ph-movel="Buscar…" oninput="renderRetornos()">
       </div>
+      <button type="button" class="btn btn-secondary btn-filtros" aria-expanded="false" onclick="filtrosAlternar(this)">⚙ Filtros<span class="filtros-n"></span></button>
       <select class="filter-select" id="retPeriodo" onchange="carregarRetornos()" title="Período (data em que o dispositivo voltou)">
         <option value="hoje">Hoje</option>
         <option value="7">Últimos 7 dias</option>
@@ -1851,6 +1954,39 @@ let activeTab = 'registros';
 // ══════════════════════════════════════════
 // TABS
 // ══════════════════════════════════════════
+// Celular: as abas rolam para o lado — a aba escolhida vai para o meio da barra
+function tabNavCentralizar(btn) {
+  const nav = btn && btn.closest('.tab-nav');
+  if (innerWidth > 768 || !nav || nav.scrollWidth <= nav.clientWidth + 1) return;   // só no celular
+  const n = nav.getBoundingClientRect(), b = btn.getBoundingClientRect();
+  nav.scrollTo({ left: nav.scrollLeft + (b.left - n.left) - (n.width - b.width) / 2, behavior: 'smooth' });
+}
+
+// Celular: os filtros ficam recolhidos atrás do botão "Filtros"; o número mostra quantos estão ligados
+function filtrosAlternar(btn) {
+  const tb = btn.closest('.toolbar');
+  const abre = !tb.classList.contains('filtros-abertos');
+  tb.classList.toggle('filtros-abertos', abre);
+  btn.setAttribute('aria-expanded', abre ? 'true' : 'false');
+}
+function filtrosContar(tb) {
+  let n = 0;
+  tb.querySelectorAll(':scope > select.filter-select').forEach(s => {
+    const padrao = s.querySelector('option[selected]') || s.options[0];
+    if (padrao && s.value !== padrao.value) n++;
+  });
+  if (tb.querySelector(':scope > .ms-filtro .ms-botao.ativo')) n++;     // estados marcados
+  if (tb.querySelector(':scope > .date-filter.ativo')) n++;             // período de datas
+  return n;
+}
+function filtrosAtualizar() {
+  document.querySelectorAll('.toolbar > .btn-filtros').forEach(btn => {
+    const n = filtrosContar(btn.parentElement), el = btn.querySelector('.filtros-n');
+    if (el) el.textContent = n ? String(n) : '';
+    btn.classList.toggle('ativo', n > 0);
+  });
+}
+
 function switchTab(tab, btn) {
   if (tab === 'editor' && !isJoao()) return;
   if (activeTab === 'registros') salvarPosRegistros();   // lembra onde a lista estava
@@ -1859,6 +1995,7 @@ function switchTab(tab, btn) {
   document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
   document.getElementById('tab-' + tab).classList.add('active');
   btn.classList.add('active');
+  tabNavCentralizar(btn);
   if (tab === 'indicadores') renderDashboard();
   if (tab === 'estoque') { loadEstoque(); }
   if (tab === 'preos') carregarPreOS({ silencioso: preos.length > 0 });
@@ -1896,13 +2033,13 @@ function linhaHTML(r) {
     + `<td>${av ? seloAltoValor(r.fazenda) : ''}${r.fazenda||'—'}</td>`
     + `<td><select onchange="updateStatus(${r.os}, this.value, '${r.conclusao}')" style="background:transparent;border:none;cursor:pointer;font-family:'Inter',sans-serif;font-size:12px;font-weight:600;border-radius:20px;padding:3px 8px;outline:none;color:${statusColor(r.status)};background:${statusBg(r.status)};">${statusOptionsHTML(r.status)}</select></td>`
     + `<td>${r.dispositivo||'—'}</td>`
-    + `<td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text2)">${r.id||'—'}</td>`
-    + `<td>${fmtDate(r.abertura)}</td>`
-    + `<td>${fmtDate(r.conclusao)}</td>`
-    + `<td class="${r.troca==='Sim'?'troca-sim':'troca-nao'}">${r.troca||'—'}</td>`
+    + `<td data-label="ID" style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text2)">${r.id||'—'}</td>`
+    + `<td data-label="Abert.">${fmtDate(r.abertura)}</td>`
+    + `<td data-label="Concl.">${fmtDate(r.conclusao)}</td>`
+    + `<td data-label="Troca" class="${r.troca==='Sim'?'troca-sim':'troca-nao'}">${r.troca||'—'}</td>`
     + `<td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${r.diagnostico||''}${r.obs?' · '+r.obs:''}">${r.diagnostico||'—'}</td>`
     + `<td style="display:none"></td>`
-    + `<td class="actions-cell"><button class="btn btn-secondary" style="padding:5px 10px;font-size:12px" onclick="openModal(${r.os})">✏ Editar</button> <button class="btn btn-danger" onclick="deleteRecord(${r.os})">✕</button></td>`
+    + `<td class="actions-cell"><button class="btn btn-secondary" style="padding:5px 10px;font-size:12px" onclick="openModal(${r.os})" aria-label="Editar O.S."><span>✏ <span class="b-txt">Editar</span></span></button> <button class="btn btn-danger" onclick="deleteRecord(${r.os})" aria-label="Excluir O.S.">✕</button></td>`
     + `</tr>`;
 }
 function espacadorHTML(px) {
@@ -2031,6 +2168,7 @@ function renderTable(opts) {
   // uma O.S. (manterPosicao) a lista fica exatamente onde estava.
   if (!manter) posRegistros = null;
   restaurarPosRegistros();
+  filtrosAtualizar();
 }
 
 
@@ -3542,19 +3680,20 @@ function renderPreOS() {
   preosUFAtualizar(base);
   const linhas = base.filter(({ p }) => !preosUFSel.size || preosUFSel.has(preosUF(p)))
     .sort((a, b) => new Date(b.p.ultima_conexao) - new Date(a.p.ultima_conexao) || String(a.p.cowmed_id).localeCompare(String(b.p.cowmed_id)));
+  // (data-label: rótulos que só aparecem no celular, onde cada linha vira um cartão)
   corpo.innerHTML = linhas.map(({ p, d }) => `<tr class="${[preosAtiva(d) ? '' : 'preos-apagada', ehAltoValor(codFazendaPreos(p)) ? 'av-linha' : ''].filter(Boolean).join(' ')}">
       <td title="${escHtml(p.fazenda)}">${seloAltoValor(codFazendaPreos(p))}${escHtml(p.fazenda)}</td>
       <td title="${escHtml(p.localidade || '')}">${escHtml(p.localidade || '—')}</td>
-      <td>${escHtml(p.status_contratual || '—')}</td>
-      <td class="os-num">${escHtml(p.cowmed_id)}</td>
-      <td>${escHtml(p.topologia || '—')}</td>
-      <td>${preosFmtDH(p.ultima_conexao)}</td>
-      <td>${preosCelulaFora(p, d)}</td>
+      <td class="os-num" data-label="ID">${escHtml(p.cowmed_id)}</td>
+      <td data-label="Topologia">${escHtml(p.topologia || '—')}</td>
+      <td data-label="Última conexão">${preosFmtDH(p.ultima_conexao)}</td>
+      <td data-label="Sem conectar">${preosCelulaFora(p, d)}</td>
       <td>${preosCelulaOS(p, d)}</td>
       <td class="actions-cell">${preosAcoes(p, d)}</td>
     </tr>`).join('');
   document.getElementById('preosVazio').style.display = linhas.length ? 'none' : 'block';
   document.getElementById('preosCount').textContent = `${linhas.length} pré-OS`;
+  filtrosAtualizar();
 }
 
 // usuário logado → opção da lista de atendentes (João, Bruno, Gessé, Fellipe)
@@ -3687,12 +3826,12 @@ function renderRetornos() {
   corpo.innerHTML = linhas.map(({ p, min }) => `<tr${ehAltoValor(codFazendaPreos(p)) ? ' class="av-linha"' : ''}>
       <td title="${escHtml(p.fazenda)}">${seloAltoValor(codFazendaPreos(p))}${escHtml(p.fazenda)}</td>
       <td title="${escHtml(p.localidade || '')}">${escHtml(p.localidade || '—')}</td>
-      <td>${escHtml(p.status_contratual || '—')}</td>
-      <td class="os-num">${escHtml(p.cowmed_id)}</td>
-      <td>${escHtml(p.topologia || '—')}</td>
-      <td>${preosFmtDH(p.ultima_conexao)}</td>
-      <td>${preosFmtDH(p.encerrada_em)}</td>
-      <td>${preosFmtDur(min)}</td>
+      <td data-label="Contrato">${escHtml(p.status_contratual || '—')}</td>
+      <td class="os-num" data-label="ID">${escHtml(p.cowmed_id)}</td>
+      <td data-label="Topologia">${escHtml(p.topologia || '—')}</td>
+      <td data-label="Caiu em">${preosFmtDH(p.ultima_conexao)}</td>
+      <td data-label="Voltou em">${preosFmtDH(p.encerrada_em)}</td>
+      <td data-label="Ficou fora">${preosFmtDur(min)}</td>
       <td>${min <= limite ? '<span class="preos-chip ok" title="Voltou a conectar dentro das 24 h de análise">até 24 h</span>' : '<span class="preos-chip alerta" title="Voltou depois de passadas as 24 h de análise">após 24 h</span>'}</td>
     </tr>`).join('');
   document.getElementById('retVazio').style.display = linhas.length ? 'none' : 'block';
@@ -3702,6 +3841,7 @@ function renderRetornos() {
   document.getElementById('retCount').textContent = n
     ? `${n} ${n === 1 ? 'retorno' : 'retornos'} sem O.S. · média fora do ar ${preosFmtDur(media)} · ${Math.round(100 * dentro / n)}% em até 24 h`
     : '0 retornos';
+  filtrosAtualizar();
 }
 
 // atualização automática enquanto a aba está aberta
@@ -3731,6 +3871,27 @@ window.addEventListener('resize', ajustarCabecalho);
 if (document.fonts) { document.fonts.ready.then(ajustarCabecalho); document.fonts.addEventListener('loadingdone', ajustarCabecalho); }
 new MutationObserver(ajustarCabecalho).observe(document.querySelector('header'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style'] });
 new MutationObserver(ajustarCabecalho).observe(document.getElementById('appContent'), { attributes: true, attributeFilter: ['style'] });
+
+// ── Celular: o campo de busca é estreito, então o texto-guia fica curto ──
+(function () {
+  const mq = window.matchMedia('(max-width:768px)');
+  const aplicar = () => document.querySelectorAll('input[data-ph-movel]').forEach(i => {
+    if (!i.dataset.phLongo) i.dataset.phLongo = i.placeholder;
+    i.placeholder = mq.matches ? i.dataset.phMovel : i.dataset.phLongo;
+  });
+  aplicar();
+  if (mq.addEventListener) mq.addEventListener('change', aplicar); else if (mq.addListener) mq.addListener(aplicar);
+})();
+
+// ── Altura do cabeçalho → --cab-h (no celular ele tem 2 linhas; a área principal ocupa o que sobra da tela) ──
+(function () {
+  const cab = document.querySelector('header');
+  if (!cab) return;
+  const medir = () => document.documentElement.style.setProperty('--cab-h', cab.offsetHeight + 'px');
+  medir();
+  if (window.ResizeObserver) new ResizeObserver(medir).observe(cab);
+  window.addEventListener('resize', medir);
+})();
 
 // ── Init ──
 function initApp() { checkAuth(); }
