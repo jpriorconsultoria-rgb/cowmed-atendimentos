@@ -540,6 +540,7 @@
   .notification.show { transform:translateY(0); opacity:1; }
   .notification.success { border-color:var(--accent); color:var(--accent); }
   .notification.error   { border-color:var(--danger); color:var(--danger); }
+  .notification.warn    { border-color:var(--warning); color:var(--warning); }
 
   /* ══ PRINT / REPORT ══ */
   @media print {
@@ -1652,6 +1653,10 @@ function applyRolePermissions() {
   // Aba Editor: só o João
   const abaEditor = document.getElementById('tabBtnEditor');
   if (abaEditor) abaEditor.style.display = isJoao() ? '' : 'none';
+  // Botão Atualizar (Pré-OS e Retornos): o do João também pede a leitura nova à Claude
+  document.querySelectorAll('button[onclick^="atualizarPreOSeOS"]').forEach(b => {
+    b.title = isJoao() ? 'Recarrega a lista e abre a Claude com o comando "atualize o site" (leitura nova da Cowmed)' : 'Recarrega a lista';
+  });
   if (!isJoao() && activeTab === 'editor') {
     const primeira = document.querySelector('.tab-btn');
     if (primeira) switchTab('registros', primeira);
@@ -3014,12 +3019,14 @@ async function excluirUso(id) {
 }
 
 // ══ NOTIFY ══
-function notify(msg, type='success') {
+let notifyTimer = null;
+function notify(msg, type='success', ms=3000) {   // type: success | error | warn
   const el = document.getElementById('notification');
   if (!el) return;
   el.textContent = (type==='success'?'✓ ':'⚠ ') + msg;
   el.className = 'notification show ' + type;
-  setTimeout(()=>el.classList.remove('show'), 3000);
+  clearTimeout(notifyTimer);
+  notifyTimer = setTimeout(()=>el.classList.remove('show'), ms);
 }
 
 // ══ OPEN MODAL ══
@@ -3489,18 +3496,102 @@ function preosAposRegistros() {
 
 // Botão "↻ Atualizar" das abas Pré-OS e Retornos sem O.S.: recarrega as pré-OS E a lista de O.S.
 // (a situação de cada pré-OS — "Abrir O.S.", "em trabalho", saiu da lista — depende das O.S. cadastradas;
-// sem isso, uma O.S. aberta por outra pessoa só aparecia depois de recarregar a página).
-// A leitura da Cowmed em si continua automática, de hora em hora.
+// sem isso, uma O.S. aberta por outra pessoa só aparecia depois de recarregar a página) e diz quão recente é a
+// última leitura da Cowmed — ou avisa que ela está atrasada, em vez de "Lista atualizada" quando nada mudou.
+//
+// A leitura da Cowmed NÃO acontece no site: quem lê é uma tarefa agendada da Claude, no notebook do João (de hora
+// em hora), e o site só mostra o que está no banco. Um site não consegue mandar o notebook ler; por isso, para o
+// João, o botão também abre a Claude (app do computador) com o comando "atualize o site" já escrito — ele só dá
+// Enter — e o site fica de olho no banco: quando a leitura nova chega, recarrega as listas sozinho.
+// O texto do comando é fixo (nunca leva dados da tela) e a Claude só o executa depois do Enter do João.
+const CLAUDE_COMANDO_ATUALIZAR = 'Atualize o site de atendimentos (aba Pré-OS). '
+  + 'Dispare agora a tarefa agendada "Pré-OS — ler desconectadas da Cowmed a cada hora" (a principal, que roda neste computador) e espere ela terminar. '
+  + 'Antes, confira no Supabase (projeto lenaahcmsijeosilphqd) a última leitura em public.pre_os_sync_log: se tiver menos de 3 minutos, não dispare de novo — só me diga a hora dela. '
+  + 'Depois confirme que entrou uma leitura nova e me responda em UMA linha: hora da leitura, desconectadas, criadas e encerradas. '
+  + 'Se não conseguir disparar a tarefa, diga o motivo em uma linha e pare.';
+const PREOS_ESPERA = { passoMs: 8000, limiteMs: 6 * 60000 };    // quanto o site espera pela leitura pedida à Claude
+
+const ehToque = () => window.matchMedia('(hover: none) and (pointer: coarse)').matches;   // celular/tablet: sem o app do computador
+
+// abre a Claude (app do computador) com o comando escrito; só funciona direto de um clique
+function claudePedirLeitura() {
+  const a = document.createElement('a');
+  const q = encodeURIComponent(CLAUDE_COMANDO_ATUALIZAR).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+  a.href = 'claude://claude.ai/new?q=' + q;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+async function lerUltimaLeitura() {
+  const { data, error } = await sb.from('pre_os_sync_log').select('executada_em,total_cowmed,elegiveis,criadas,encerradas')
+    .order('executada_em', { ascending: false }).limit(1);
+  if (error) throw error;
+  return (data && data[0]) || null;
+}
+
+// recarrega tudo que depende da leitura: O.S., pré-OS e, se a aba já foi aberta, os retornos
+const preosRecarregarTudo = silencioso => Promise.all([
+  loadRecords({ manterPosicao: true }),
+  carregarPreOS({ silencioso }),
+  ...(retornosCarregado ? [carregarRetornos({ silencioso })] : [])
+]);
+
+// espera (olhando o banco) uma leitura mais nova que "baseIso"; ao chegar, recarrega as listas e avisa
+let preosEspera = null;
+function preosEsperarLeitura(baseIso) {
+  if (preosEspera) clearTimeout(preosEspera.timer);
+  const espera = preosEspera = { timer: null, fim: Date.now() + PREOS_ESPERA.limiteMs };
+  const passo = async () => {
+    if (preosEspera !== espera) return;                 // outro clique reiniciou a espera
+    try {
+      const nova = await lerUltimaLeitura();
+      if (preosEspera !== espera) return;
+      if (nova && (!baseIso || new Date(nova.executada_em) > new Date(baseIso))) {
+        preosEspera = null;
+        await preosRecarregarTudo(true);
+        notify(`Leitura nova da Cowmed (${preosFmtCurto(nova.executada_em)}) · ${nova.total_cowmed} desconectadas. Lista atualizada.`, 'success', 6000);
+        return;
+      }
+    } catch (e) { console.warn('Esperando a leitura nova:', e); }
+    if (preosEspera !== espera) return;
+    if (Date.now() >= espera.fim) {
+      preosEspera = null;
+      notify('Nenhuma leitura nova ainda. Confira se você deu Enter no comando que abriu na Claude.', 'warn', 8000);
+      return;
+    }
+    espera.timer = setTimeout(passo, PREOS_ESPERA.passoMs);
+  };
+  espera.timer = setTimeout(passo, PREOS_ESPERA.passoMs);
+}
+
+// depois de recarregar: diz a idade da última leitura (amarelo quando está atrasada)
+function preosAvisarLeitura(leitura) {
+  if (!leitura) { notify('Lista atualizada, mas ainda não há nenhuma leitura da Cowmed no banco.', 'warn', 6000); return; }
+  const min = preosMinutos(leitura.executada_em);
+  if (min <= 90) { notify(`Lista atualizada · leitura da Cowmed ${preosHa(leitura.executada_em)}.`); return; }
+  notify(`Lista recarregada, mas a leitura da Cowmed é antiga: ${preosFmtCurto(leitura.executada_em)} (${preosHa(leitura.executada_em)}).`
+    + (isJoao() ? ' Para ler agora, peça "atualize o site" na Claude.' : ''), 'warn', 8000);
+}
+
 let preosAtualizando = false;
 async function atualizarPreOSeOS(btn, carregar, lista) {
   if (preosAtualizando) return;                       // ignora cliques repetidos enquanto carrega
   preosAtualizando = true;
+  const comClaude = isJoao() && !ehToque();
+  if (comClaude) claudePedirLeitura();                // primeiro, ainda dentro do clique: o navegador só abre o app a partir de um clique
   const rotulo = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = '↻ Atualizando…'; }
   const osAntes = records, listaAntes = lista();
   try {
-    await Promise.all([loadRecords({ manterPosicao: true }), carregar()]);
-    if (records !== osAntes && lista() !== listaAntes) notify('Lista atualizada.');   // se algo falhou, fica o aviso de erro
+    const [, , leitura] = await Promise.all([loadRecords({ manterPosicao: true }), carregar(), lerUltimaLeitura().catch(() => null)]);
+    if (leitura) { preosSync = leitura; preosAtualizarSync(); }   // a aba Retornos não carrega a leitura sozinha
+    if (comClaude) preosEsperarLeitura(leitura && leitura.executada_em);
+    if (records !== osAntes && lista() !== listaAntes) {          // se algo falhou, fica o aviso de erro
+      if (comClaude) notify('Abri a Claude com o comando — dê Enter lá (se não abriu, peça "atualize o site"). A lista atualiza sozinha.', 'success', 9000);
+      else preosAvisarLeitura(leitura);
+    }
   } catch (e) {
     console.error('Erro ao atualizar:', e);
     notify('Erro ao atualizar: ' + (e.message || e), 'error');
