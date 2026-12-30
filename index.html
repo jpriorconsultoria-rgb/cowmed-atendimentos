@@ -3673,12 +3673,16 @@ function preosCelulaFora(p, d) {
   return `${base}<span class="preos-analise" title="Em análise por 24 h: sai da lista se o dispositivo voltar a conectar ou se abrirem O.S. para ele">análise · faltam ${falta} h</span>`;
 }
 
+// Descartar (✕) e Restaurar: só o João. Os demais usuários só abrem O.S. O banco também recusa (política
+// "pre_os_descartar_so_joao" em public.pre_os), então esconder os botões não é a única trava.
 function preosAcoes(p, d) {
-  if (d.sit === 'descartada') return `<button class="btn btn-secondary btn-mini" onclick="preosRestaurar(${p.id})">Restaurar</button>`;
+  if (d.sit === 'descartada') return isJoao()
+    ? `<button class="btn btn-secondary btn-mini" onclick="preosRestaurar(${p.id})">Restaurar</button>`
+    : '<span style="color:var(--text3)">—</span>';
   const principal = d.sit === 'abrir'
     ? `<button class="btn btn-primary btn-mini" onclick="abrirOSdaPreOS(${p.id})">Abrir O.S.</button>`
     : `<button class="btn btn-secondary btn-mini" title="Já existe O.S. em trabalho — abrir outra" onclick="abrirOSdaPreOS(${p.id})">Abrir outra</button>`;
-  return principal + ` <button class="btn btn-secondary btn-mini" title="Descartar esta pré-OS" onclick="preosDescartar(${p.id})">✕</button>`;
+  return principal + (isJoao() ? ` <button class="btn btn-secondary btn-mini" title="Descartar esta pré-OS" onclick="preosDescartar(${p.id})">✕</button>` : '');
 }
 
 // ── filtro de estados (dá para marcar vários) ────────────────────────────────
@@ -3839,6 +3843,7 @@ async function vincularPreOS(preId, os) {
   await carregarPreOS({ silencioso: true });
 }
 async function preosDescartar(id) {
+  if (!isJoao()) { notify('Só o João pode descartar pré-OS.', 'error'); return; }
   if (currentRole === 'visualizador') return;
   const p = preos.find(x => x.id === id);
   if (!p) return;
@@ -3846,6 +3851,7 @@ async function preosDescartar(id) {
   if (await preosAtualizar(id, { status: 'descartada' })) { notify('Pré-OS descartada.', 'success'); await carregarPreOS({ silencioso: true }); }
 }
 async function preosRestaurar(id) {
+  if (!isJoao()) { notify('Só o João pode restaurar pré-OS.', 'error'); return; }
   if (currentRole === 'visualizador') return;
   if (await preosAtualizar(id, { status: 'pendente' })) { notify('Pré-OS restaurada.', 'success'); await carregarPreOS({ silencioso: true }); }
 }
